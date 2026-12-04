@@ -1,0 +1,48 @@
+# Markdown mod
+
+Open a Markdown file in Herdr's Files panel and it shows formatted, with Mermaid diagrams drawn. Switch to **Edit** to change the text, then press Cmd-S to save.
+
+<img src="demo.gif" width="420" alt="Opening a Markdown file in the Files panel, adding a step to its diagram, saving, and seeing the diagram redrawn">
+
+- Works for files on your Mac and on machines connected to Herdr.
+- Cmd-click a file an agent mentions in its terminal to open it here. Code files open at the line, as in `main.js:42`.
+- Keeps unsaved text when you go back, switch space or quit Herdr.
+- If the file changed on disk while you were editing, it asks which version to keep.
+- Draws flowchart, sequence, class, state, ER and XY diagrams. Other types show their source.
+
+## Install
+
+You need Herdr Desktop on a Mac. Large diagrams also need [Node](https://nodejs.org).
+
+1. If you don't have this repo yet, get it:
+
+   ```sh
+   git clone https://github.com/thecodycass/herdr-mods.git ~/herdr-mods
+   ```
+
+2. Copy the mod into Herdr:
+
+   ```sh
+   cd ~/herdr-mods
+   rsync -a --delete --exclude=image-viewer markdown-mod/mods/md-files/ ~/.config/herdr-app/mods/md-files/
+   herdr-app check ~/.config/herdr-app/mods/md-files
+   ```
+
+3. Run `herdr-app status` to see which layout you use. If it's Herdr's own `main`, make a copy you can change. Herdr switches to it:
+
+   ```sh
+   herdr-app do layout.clone '{"name":"main","as":"my-main"}'
+   ```
+
+4. In your layout's file in `~/.config/herdr-app/layouts/`, change `"mod": "files"` to `"mod": "md-files"`. Leave `"id": "files"` as it is.
+
+To update the mod, run `git pull`, then the `rsync` line again.
+
+## Change it
+
+```sh
+npm ci --ignore-scripts
+npm test
+```
+
+[RECIPE.md](RECIPE.md) explains how the mod works. It's [Apache-2.0](LICENSE), because it builds on Herdr's own Files panel. Other code it uses is listed in [NOTICES.md](mods/md-files/NOTICES.md).

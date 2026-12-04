@@ -12,6 +12,7 @@ Each mod or layout gets its own folder at the top of the repo, and everything it
 <name>-mod/
   mods/<name>/    the mod, as it's installed in ~/.config/herdr-app/mods/
   test/           its tests, run with `npm test`
+  README.md       what it does, the GIF, and how to install it
   RECIPE.md       how to build it from scratch
   demo.gif        how to open it and what it does
   preview.png     a screenshot for the gallery
@@ -27,5 +28,5 @@ A mod that starts as a copy of one of Herdr's own needs Herdr's Apache-2.0 `LICE
 
 1. Test it with the `test-shepherd` skill. Run `herdr-app check` on each mod and try it in the app.
 2. Record `demo.gif` with the `gif-shepherd` skill. Every mod needs one.
-3. Update `README.md`: add it to the list at the top, and give it a section with what it does, the GIF and how to install it.
+3. Write its `README.md`, with what it does, the GIF and the install steps. Then add it to the main `README.md`, with one line on what it does, a link to its `README.md`, and a prompt people can paste to their agent to install it. Keep GIFs and commands out of the main one.
 4. Push it and share it on the [gallery](https://herdr.dev/gallery/) with the `github-shepherd` skill.
