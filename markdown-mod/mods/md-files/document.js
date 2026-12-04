@@ -103,7 +103,11 @@ export class OpenFile {
     if (this.error) return;
     if (this.large) this.mode = "markdown";
     if (this.editor) this.replace(this.shown());
-    else if (!this.markdown) this.edit();
+    else if (!this.markdown) {
+      this.edit();
+      // The editor can't scroll to the line until it has been drawn.
+      if (this.file.line) cx.timer.after(150, () => this.goTo(this.file.line));
+    }
     if (this.markdown) this.prepare(cx);
   }
 
@@ -115,6 +119,11 @@ export class OpenFile {
     const { start, end } = this.editor.selected_range();
     this.editor.set_value(text);
     this.editor.set_selected_range({ start: Math.min(start, text.length), end: Math.min(end, text.length) });
+  }
+
+  goTo(line) {
+    const start = this.shown().split("\n").slice(0, line - 1).join("\n").length + (line > 1 ? 1 : 0);
+    this.editor?.set_selected_range({ start, end: start });
   }
 
   // Only from an event handler or a task: Herdr refuses to create editors while rendering.

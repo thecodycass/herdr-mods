@@ -1,7 +1,7 @@
 // Herdr's Files mod (Apache-2.0), changed to open files through document.js.
 import { View, div, svg } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
-import { spaces, panes, focused, exec, watchFolder, theme, window } from "herdr";
+import { spaces, panes, focused, exec, watchFolder, theme, window, shared } from "herdr";
 import { OpenFile } from "./document.js";
 import { Drafts } from "./save.js";
 
@@ -243,6 +243,15 @@ export default class Files extends View {
     cx.notify();
   }
 
+  // Shows the file link.js asked for. An old request is left over from before a restart.
+  openClicked(cx) {
+    const clicked = shared("md-files.open");
+    if (!clicked || clicked.at === this.clickedAt || Date.now() - clicked.at > 10000) return;
+    this.clickedAt = clicked.at;
+    const { path, on, line } = clicked;
+    this.show({ name: path.startsWith(`${this.root}/`) ? path.slice(this.root.length + 1) : path, path, on, line }, cx);
+  }
+
   show(file, cx) {
     this.doc?.close();
     if (!file) this.doc = null;
@@ -271,6 +280,7 @@ export default class Files extends View {
   render(cx) {
     if (key() !== this.context?.key) this.refresh(cx);
     else this.refreshIfDue(cx);
+    this.openClicked(cx);
     const t = theme(), doc = this.doc;
     const title = doc ? (doc.markdown ? doc.file.name.split("/").pop() : doc.file.name) : this.root?.split(/[\\/]/).pop() ?? "";
     return v_flex().id("files").size_full().min_h(0).rounded(10).overflow_hidden().bg(t.background).border_1().border_color(t.border).text_color(t.foreground).text_size(13)

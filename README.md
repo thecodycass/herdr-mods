@@ -13,6 +13,7 @@ Open a Markdown file in Herdr's Files panel and it shows formatted, with Mermaid
 <img src="markdown-mod/demo.gif" width="420" alt="Opening a Markdown file in the Files panel, adding a step to its diagram, saving, and seeing the diagram redrawn">
 
 - Works for files on your Mac and on machines connected to Herdr.
+- Cmd-click a file an agent mentions in its terminal to open it here. Code files open at the line, as in `main.js:42`.
 - Keeps unsaved text when you go back, switch space or quit Herdr.
 - If the file changed on disk while you were editing, it asks which version to keep.
 - Draws flowchart, sequence, class, state, ER and XY diagrams. Other types show their source.
