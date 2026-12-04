@@ -4,6 +4,7 @@ Mods for my [Herdr](https://herdr.dev) IDE. Each mod has its own folder and its 
 
 - [Markdown mod](#markdown-mod): read and edit Markdown files in the side panel
 - [Image viewer mod](#image-viewer-mod): view images and pick colors in the side panel
+- [Scratch Pad mod](#scratch-pad-mod): take notes in the side panel
 
 ## Markdown mod
 
@@ -70,3 +71,58 @@ herdr-app check ~/.config/herdr-app/mods/md-files
 To update it, run `git pull`, then the `rsync` line again.
 
 [RECIPE.md](image-viewer-mod/RECIPE.md) explains how it works. To test a change, run `npm test` in `image-viewer-mod`.
+
+## Scratch Pad mod
+
+Click **Scratch Pad**, next to Files and Changes, to take notes in the side panel. You see the same notes in every space.
+
+<img src="scratchpad-mod/demo.gif" width="420" alt="Clicking the Scratch Pad button, writing a note, viewing a flowchart an agent added to it, and searching for another note">
+
+- Notes save as you type, as Markdown files in `~/Documents/Scratchpad`.
+- Click a note's name to change it. The date below it is when the note last changed.
+- Click **Markdown** to see the note formatted, with Mermaid diagrams drawn. Click it again to edit. Diagrams need the [Markdown mod](#markdown-mod) and [Node](https://nodejs.org).
+- Open **Notes** to search by name or by what's in them.
+- Ask an agent to add to your notes or look something up in them. What it adds shows up straight away, even while you're typing.
+
+### Install
+
+1. From the `herdr-mods` folder, copy the mod into Herdr:
+
+   ```sh
+   rsync -a --delete scratchpad-mod/mods/scratchpad/ ~/.config/herdr-app/mods/scratchpad/
+   herdr-app check ~/.config/herdr-app/mods/scratchpad
+   ```
+
+2. If you don't have your own layout yet, duplicate Herdr's:
+
+   ```sh
+   herdr-app do layout.clone '{"name":"main","as":"my-main"}'
+   ```
+
+3. In `~/.config/herdr-app/layouts/my-main.json`, add the notes to the end of the `panel-body` block's `children`:
+
+   ```json
+   { "id": "scratchpad", "type": "block", "content": { "mod": "scratchpad" } }
+   ```
+
+4. For the button, put the `tabs` block inside a row. Move its `size` to the row, and keep everything else in it as it was:
+
+   ```json
+   {
+     "id": "tab-row", "type": "row", "size": { "px": 42 }, "resizable": false,
+     "children": [
+       { "id": "tabs", "type": "block", "size": { "weight": 1 }, "content": { "mod": "tabs" }, "window_drag": true },
+       { "id": "scratchpad-button", "type": "block", "size": { "px": 116 }, "content": { "mod": "scratchpad", "props": { "part": "button" } }, "window_drag": true }
+     ]
+   }
+   ```
+
+5. So Claude Code can find your notes from any project, copy the skill:
+
+   ```sh
+   rsync -a scratchpad-mod/skills/scratchpad/ ~/.claude/skills/scratchpad/
+   ```
+
+To update the mod, run `git pull`, then both `rsync` lines again.
+
+[RECIPE.md](scratchpad-mod/RECIPE.md) explains how it works. To test a change, run `npm test` in `scratchpad-mod`.

@@ -1,0 +1,210 @@
+import { View, div, svg } from "gpui-kit";
+import { v_flex, h_flex, Editor, EditorState, Input, InputState, Popup } from "gpui-base";
+import { checking, exec, home, layout, props, readTextFile, run, settings, setShared, shared, theme, watchFolder, writeTextFile } from "herdr";
+import { isOpen, toggle } from "./panel.js";
+import { Note, formatDate, search } from "./notes.js";
+import { Preview } from "./preview.js";
+
+const folder = () => `${home()}/Documents/Scratchpad`;
+const path = name => `${folder()}/${name}.md`;
+
+async function command(...args) {
+  const result = await exec(args[0], args.slice(1));
+  if (result.code !== 0) throw new Error(result.stderr.trim());
+  return result.stdout;
+}
+
+const files = {
+  // Newest first.
+  names: async () => (await command("ls", "-t", folder())).split("\n").filter(file => file.endsWith(".md")).map(file => file.slice(0, -3)),
+  read: name => readTextFile(path(name)),
+  write: (name, text, expected) => writeTextFile(path(name), text, expected),
+  edited: async name => new Date(Number(await command("date", "-r", path(name), "+%s")) * 1000),
+  move: (from, to) => command("mv", path(from), path(to)),
+};
+
+export default class ScratchPad extends View {
+  init(_props, cx) {
+    this.button = props()?.part === "button";
+    if (this.button) return this.remember();
+    this.note = new Note(files);
+    this.jobs = [];
+    this.preview = new Preview();
+    this.editor = EditorState.new({ language: "text", value: "", line_numbers: false, folding: false, soft_wrap: true });
+    // Text an agent adds shouldn't move the cursor.
+    this.text = {
+      value: () => this.editor.value(),
+      set_value: text => {
+        const { start, end } = this.editor.selected_range();
+        this.editor.set_value(text);
+        this.editor.set_selected_range({ start: Math.min(start, text.length), end: Math.min(end, text.length) });
+      },
+    };
+    this.title = InputState.new({ placeholder: "Name this note" });
+    this.query = InputState.new({ placeholder: "Search notes" });
+    if (checking()) return;
+    this.editor.on("change", (_e, cx) => {
+      const edit = this.edits = (this.edits ?? 0) + 1;
+      cx.timer.after(400, cx => { if (edit === this.edits) this.sync(cx); });
+    });
+    for (const event of ["submit", "blur"]) this.title.on(event, (_e, cx) => this.rename(cx));
+    this.query.on("change", (_e, cx) => cx.notify());
+    this.query.on("submit", (_e, cx) => {
+      const first = search(this.notes ?? [], this.query.value())[0];
+      if (first) this.open(first.name, cx);
+    });
+    this.later(cx, async () => {
+      await command("mkdir", "-p", folder());
+      const last = localStorage.getItem("open");
+      if (last) await this.load(last);
+    });
+    cx.spawn(async cx => {
+      for (;;) {
+        try { await watchFolder(folder()); }
+        catch { await cx.sleep(5000); }
+        this.sync(cx);
+      }
+    });
+  }
+
+  // Herdr's tab row only reopens the panels in this list when you switch back to a space.
+  remember() {
+    const panels = shared("workspace.panels") ?? ["files", "changes"];
+    if (!checking() && !panels.includes("scratchpad")) setShared("workspace.panels", [...panels, "scratchpad"]);
+  }
+
+  async close() {
+    if (this.button) return;
+    await this.note.sync(this.text);
+    await localStorage.flush();
+  }
+
+  // Runs one job at a time, so saving, renaming and opening can't overlap.
+  later(cx, job) {
+    this.jobs.push(job);
+    if (this.jobs.length > 1) return;
+    cx.spawn(async cx => {
+      while (this.jobs.length) {
+        try {
+          await this.jobs[0]();
+          this.edited = this.note.name ? formatDate(await files.edited(this.note.name)) : null;
+          this.problem = null;
+        } catch (error) { this.problem = `Not saved: ${error?.message ?? error}`; }
+        this.jobs.shift();
+      }
+      // Leaves a name that's being typed alone.
+      if (this.note.name !== this.shown) this.showName(this.title.value() !== (this.shown ?? ""));
+      cx.notify();
+    });
+  }
+
+  showName(typing = false) {
+    this.shown = this.note.name;
+    if (!typing) this.title.set_value(this.shown ?? "");
+    localStorage.setItem("open", this.shown ?? "");
+  }
+
+  sync(cx) {
+    this.later(cx, () => this.note.sync(this.text));
+  }
+
+  rename(cx) {
+    const title = this.title.value(), note = this.note;
+    if (title === (note.name ?? "")) return;
+    this.later(cx, async () => {
+      if (note !== this.note) return;
+      await note.rename(title, this.text);
+      this.showName();
+    });
+  }
+
+  async load(name) {
+    const text = name && await files.read(name);
+    await this.note.sync(this.text);
+    this.note = typeof text === "string" ? new Note(files, name, text) : new Note(files);
+    this.editor.set_value(text ?? "");
+    this.showName();
+  }
+
+  open(name, cx) {
+    this.menu = false;
+    this.rename(cx);
+    this.later(cx, () => this.load(name));
+    if (!name) {
+      this.viewing = false;
+      this.title.focus();
+    } else if (!this.viewing) this.editor.focus();
+    cx.notify();
+  }
+
+  toggleMenu(open, cx) {
+    this.menu = open;
+    cx.notify();
+    if (!open) return;
+    this.query.set_value("");
+    this.query.focus();
+    this.later(cx, async () => {
+      await this.note.sync(this.text);
+      this.notes = await Promise.all((await files.names()).map(async name => ({ name, text: await files.read(name).catch(() => null) ?? "" })));
+    });
+  }
+
+  render(cx) {
+    const t = theme();
+    return this.button ? this.renderButton(t) : this.renderNotes(t, cx);
+  }
+
+  // Matches the Files and Changes buttons in Herdr's tab row.
+  renderButton(t) {
+    const on = isOpen(layout());
+    return h_flex().size_full().items_center().bg(t.chrome).border_b(1).border_color(t.border)
+      .child(h_flex().id("panel-scratchpad").h(26).px(8).gap(5).flex_none().items_center().rounded(6)
+        .text_size(12).bg(on ? t.selected : t.chrome).text_color(on ? t.foreground : t.muted)
+        .hover(s => s.bg(t.hover)).on_mouse_down("left", (_e, cx) => cx.stop_propagation())
+        .on_click(() => toggle(layout(), run))
+        .child(svg("mods/scratchpad/notepad.svg").size(14)).child("Scratch Pad"));
+  }
+
+  renderNotes(t, cx) {
+    const { font_family, font_size } = settings();
+    return v_flex().id("scratchpad").size_full().min_h(0).rounded(10).overflow_hidden().bg(t.background).border_1().border_color(t.border).text_color(t.foreground).text_size(13)
+      .child(h_flex().h(54).flex_none().px(14).gap(6).items_center().border_b(1).border_color(t.border)
+        .child(v_flex().flex_1().min_w(0).gap(1)
+          .child(div().font_semibold().child(Input.new(this.title).h(22).text_color(t.foreground)))
+          .when(Boolean(this.edited), el => el.child(div().truncate().text_size(11).text_color(t.dim).child(this.edited))))
+        .child(h_flex().id("note-markdown").h(26).px(8).flex_none().items_center().rounded(6).text_size(12).cursor_pointer()
+          .text_color(this.viewing ? t.foreground : t.muted).when(Boolean(this.viewing), el => el.bg(t.selected)).hover(s => s.bg(t.hover))
+          .tooltip(this.viewing ? "Edit this note" : "View as Markdown")
+          .on_click((_e, cx) => { this.viewing = !this.viewing; cx.notify(); }).child("Markdown"))
+        .child(this.renderMenu(t))
+        .child(div().id("note-new").flex_none().p(5).rounded(6).text_color(t.muted).cursor_pointer().hover(s => s.bg(t.hover)).tooltip("New note")
+          .on_click((_e, cx) => this.open(null, cx)).child(svg("mods/workspace-chrome/plus.svg").size(14))))
+      .when(Boolean(this.problem), el => el.child(div().flex_none().px(14).py(8).text_size(12).text_color(t.blocked).child(this.problem)))
+      .child(this.viewing ? this.preview.render(this.editor.value(), cx, t) : v_flex().flex_1().min_h(0).px(7).py(8)
+        .child(Editor.new(this.editor).font_family(font_family).text_size(font_size).flex_1().min_h(0)));
+  }
+
+  renderMenu(t) {
+    const open = Boolean(this.menu);
+    // Opens on press, because pressing outside the list closes it first.
+    const trigger = h_flex().id("notes-menu").h(26).px(8).gap(5).flex_none().items_center().rounded(6).text_size(12).cursor_pointer()
+      .text_color(open ? t.foreground : t.muted).when(open, el => el.bg(t.selected)).hover(s => s.bg(t.hover))
+      .on_mouse_down("left", (_e, cx) => this.toggleMenu(!open, cx))
+      .child("Notes").child(svg("mods/files/chevron-down.svg").size(12));
+    return Popup.new("notes-popup", trigger).anchor("top_right").when(open, el => el.content(this.renderList(t)));
+  }
+
+  renderList(t) {
+    const found = search(this.notes ?? [], this.query.value());
+    return v_flex().id("notes-list").w(260).rounded(8).border_1().border_color(t.border).bg(t.popover).shadow_md()
+      .on_mouse_down_out((_e, cx) => this.toggleMenu(false, cx))
+      .on_key_down((e, cx) => { if (e.keystroke === "escape") this.toggleMenu(false, cx); })
+      .on_scroll_wheel((_e, cx) => cx.stop_propagation())
+      .child(div().px(12).py(8).border_b(1).border_color(t.border).child(Input.new(this.query).h(28).text_color(t.foreground)))
+      .child(v_flex().id("notes-found").max_h(300).p(4).overflow_y_scrollbar()
+        .children(found.map(({ name }) => div().id(`note-${name}`).px(10).py(5).flex_none().rounded(6).truncate().cursor_pointer()
+          .when(name === this.note.name, el => el.bg(t.selected)).hover(s => s.bg(t.hover))
+          .on_click((_e, cx) => this.open(name, cx)).child(name)))
+        .when(!found.length, el => el.child(div().px(10).py(5).text_color(t.dim).child(this.notes?.length ? "No notes found" : "No notes yet"))));
+  }
+}
