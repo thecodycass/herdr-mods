@@ -86,6 +86,8 @@ async function directory(path, on) {
 export default class Files extends View {
   init(_props, cx) {
     this.saved = new Map(); this.unsaved = new Map(); this.drafts = new Drafts(localStorage);
+    // The image viewer is installed separately, and may be missing.
+    cx.spawn(async () => { this.images = await import("./image-viewer/viewer.js").catch(() => null); });
     this.entries = new Map(); this.folders = new Set(); this.pending = new Set(); this.marks = {};
     this.refresh(cx);
     cx.timer.every(500, cx => this.refreshIfDue(cx));
@@ -243,7 +245,9 @@ export default class Files extends View {
 
   show(file, cx) {
     this.doc?.close();
-    this.doc = file ? new OpenFile(file, this.drafts, cx) : null;
+    if (!file) this.doc = null;
+    else if (this.images?.isImage(file.path)) this.doc = new this.images.OpenImage(file, cx);
+    else this.doc = new OpenFile(file, this.drafts, cx);
   }
 
   rows(prefix, depth, out, t) {

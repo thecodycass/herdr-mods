@@ -22,7 +22,7 @@ Herdr's Files panel, with Markdown files shown formatted, Mermaid diagrams drawn
 
 ## Built from
 
-- `main.js`: the shipped `files` mod, with the open file moved to `document.js`.
+- `main.js`: the shipped `files` mod, with the open file moved to `document.js`. It opens images with the [image viewer mod](../image-viewer-mod/RECIPE.md) when that's installed.
 - `document.js`: reading, formatting, editing and the header controls for one open file.
 - `save.js`: saving, and unsaved text in `localStorage` by machine and full path. It imports nothing, so Node can test it.
 - `mermaid.js`: splits out diagrams and turns the renderer's SVG into plain colors, which Herdr's image loader needs. From [herdr-files-plus](https://github.com/jjongkwann/herdr-files-plus).
