@@ -5,6 +5,7 @@ Mods for my [Herdr](https://herdr.dev) IDE. Each mod has its own folder and its 
 - [Markdown mod](#markdown-mod): read and edit Markdown files in the side panel
 - [Image viewer mod](#image-viewer-mod): view images and pick colors in the side panel
 - [Scratch Pad mod](#scratch-pad-mod): take notes in the side panel
+- [Questions mod](#questions-mod): see and answer what your agents have asked you
 
 ## Markdown mod
 
@@ -130,3 +131,41 @@ Click **Scratch Pad**, next to Files and Changes, to take notes in the side pane
 To update the mod, run `git pull`, then the `rsync` lines again.
 
 [RECIPE.md](scratchpad-mod/RECIPE.md) explains how it works. To test a change, run `npm test` in `scratchpad-mod`.
+
+## Questions mod
+
+Agents often ask something and then carry on working, so the question scrolls away. Click **Questions**, next to Scratch Pad, to see what they're still waiting to hear from you. The number on the button is how many questions are open.
+
+<img src="questions-mod/demo.gif" width="420" alt="Clicking the Questions button, reading an agent's question in its tab, and replying from the panel">
+
+- Each agent with open questions has a tab. Under the tabs are its status, model and context size, and a **Go to agent** button.
+- Reply in the box at the bottom. Enter sends, and Shift-Enter adds a line.
+- With several questions, click the one you're answering. The agent is told which question your reply is for.
+- A question is cleared when you reply straight after it. If the agent has already carried on, it stays until you answer it in the panel or click **Got it**.
+- Works with Claude Code and Codex, on your Mac and on machines connected to Herdr. Other agents only show up when they're waiting on a menu or a permission.
+- Only sentences that end in a question mark count, so "let me know which you prefer" is missed.
+
+### Install
+
+You need [Node](https://nodejs.org) on each machine your agents run on.
+
+1. From the `herdr-mods` folder, copy the mod into Herdr:
+
+   ```sh
+   rsync -a --delete questions-mod/mods/agent-questions/ ~/.config/herdr-app/mods/agent-questions/
+   herdr-app check ~/.config/herdr-app/mods/agent-questions
+   ```
+
+2. Set up your layout as in [steps 2 to 4 for Scratch Pad](#install-2), with these two blocks. You can have both mods. The first goes at the end of `panel-body`, and the second at the end of `tab-row`:
+
+   ```json
+   { "id": "agent-questions", "type": "block", "content": { "mod": "agent-questions" } }
+   ```
+
+   ```json
+   { "id": "agent-questions-button", "type": "block", "size": { "px": 130 }, "content": { "mod": "agent-questions", "props": { "part": "button" } }, "window_drag": true }
+   ```
+
+To update the mod, run `git pull`, then the `rsync` line again.
+
+[RECIPE.md](questions-mod/RECIPE.md) explains how it works. To test a change, run `npm test` in `questions-mod`.
