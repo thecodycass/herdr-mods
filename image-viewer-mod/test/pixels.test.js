@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readBmp, fit, zoom, move, pixelAt } from "../image-viewer/pixels.js";
+import { readBmp, fit, zoom, move, pixelAt } from "../mods/md-files/image-viewer/pixels.js";
 
 function bmp(width, height, depth, rows) {
   const stride = Math.ceil(width * depth / 4) * 4, bytes = new Uint8Array(54 + stride * Math.abs(height));

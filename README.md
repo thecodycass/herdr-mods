@@ -63,7 +63,7 @@ Click an image in Herdr's Files panel and it opens right there. Pinch to zoom, o
 This adds to the Markdown mod, so [install that first](#install). If you already have it, run `git pull` and its `rsync` line again. Then, from the `herdr-mods` folder:
 
 ```sh
-rsync -a --delete image-viewer-mod/image-viewer/ ~/.config/herdr-app/mods/md-files/image-viewer/
+rsync -a --delete image-viewer-mod/mods/md-files/image-viewer/ ~/.config/herdr-app/mods/md-files/image-viewer/
 herdr-app check ~/.config/herdr-app/mods/md-files
 ```
 

@@ -2,7 +2,9 @@
 
 Shows images in the `md-files` panel, with pinch-to-zoom and a color picker.
 
-![Image viewer](demo.gif)
+![Image viewer](preview.png)
+
+This is an add-on to [md-files](https://github.com/thecodycass/herdr-mods/tree/main/markdown-mod), so install that first. Then copy `mods/md-files/image-viewer/` into the installed `md-files` folder. Don't rename `md-files` or install this as a separate mod, because it only works from there.
 
 ## How it behaves
 
@@ -14,8 +16,8 @@ Shows images in the `md-files` panel, with pinch-to-zoom and a color picker.
 
 ## Built from
 
-- `image-viewer/viewer.js`: loading, drawing and the header controls for one open image. It has the methods `md-files` calls on its own `OpenFile`.
-- `image-viewer/pixels.js`: zoom positions and color lookup. It imports nothing, so Node can test it.
+- `md-files/image-viewer/viewer.js`: loading, drawing and the header controls for one open image. It has the methods `md-files` calls on its own `OpenFile`.
+- `md-files/image-viewer/pixels.js`: zoom positions and color lookup. It imports nothing, so Node can test it.
 - `md-files/main.js` imports `./image-viewer/viewer.js` if it's there, and opens images with it.
 - Programs it runs: `sh`, `sips` (part of macOS), and `hc` for files on other machines.
 
