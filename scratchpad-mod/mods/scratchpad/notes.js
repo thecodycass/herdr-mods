@@ -1,11 +1,22 @@
 // Files can't have / or : in their names, and a leading dot would hide them.
 const clean = title => title.replace(/[/:\\\n]/g, "-").replace(/^[.\s]+/, "").trim().slice(0, 100) || "Untitled";
 
-function freeName(title, taken) {
+export function freeName(title, taken) {
   const used = new Set(taken.map(name => name.toLowerCase())), name = clean(title);
   let free = name;
   for (let i = 2; used.has(free.toLowerCase()); i++) free = `${name} ${i}`;
   return free;
+}
+
+// The part that differs between two texts: replace start to end with `text`.
+export function difference(old, next) {
+  let start = 0, kept = 0;
+  while (start < Math.min(old.length, next.length) && old[start] === next[start]) start++;
+  while (kept < Math.min(old.length, next.length) - start && old[old.length - 1 - kept] === next[next.length - 1 - kept]) kept++;
+  // Don't cut an emoji in half.
+  if (/[\uD800-\uDBFF]/.test(old[start - 1] ?? "")) start--;
+  if (kept && /[\uDC00-\uDFFF]/.test(old[old.length - kept])) kept--;
+  return { start, end: old.length - kept, text: next.slice(start, next.length - kept) };
 }
 
 // The note on screen. Agents can change its file at any time, so saving combines both sides.

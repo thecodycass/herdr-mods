@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { Note, formatDate, search } from "../mods/scratchpad/notes.js";
+import { Note, difference, formatDate, search } from "../mods/scratchpad/notes.js";
 
 function folder(contents = {}) {
   const notes = new Map(Object.entries(contents));
@@ -77,4 +77,12 @@ test("dates read like Jan 2, 2026 2:40pm", () => {
   assert.equal(formatDate(new Date(2026, 0, 2, 14, 40)), "Jan 2, 2026 2:40pm");
   assert.equal(formatDate(new Date(2026, 11, 31, 0, 5)), "Dec 31, 2026 12:05am");
   assert.equal(formatDate(new Date(2026, 4, 9, 12, 0)), "May 9, 2026 12:00pm");
+});
+
+test("an agent's change only replaces the part that changed", () => {
+  for (const [old, next, changed] of [["milk", "milk\neggs", "\neggs"], ["a b c", "a x c", "x"], ["aa", "a", ""], ["hi 😀", "hi 😁", "😁"]]) {
+    const { start, end, text } = difference(old, next);
+    assert.equal(old.slice(0, start) + text + old.slice(end), next);
+    assert.equal(text, changed);
+  }
 });

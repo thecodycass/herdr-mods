@@ -1,8 +1,8 @@
 import { View, div, svg } from "gpui-kit";
 import { v_flex, h_flex, Editor, EditorState, Input, InputState, Popup } from "gpui-base";
-import { checking, exec, home, layout, props, readTextFile, run, settings, setShared, shared, theme, watchFolder, writeTextFile } from "herdr";
+import { checking, exec, home, layout, notify, pickFolder, props, readTextFile, run, settings, setShared, shared, theme, watchFolder, writeTextFile } from "herdr";
 import { isOpen, toggle } from "./panel.js";
-import { Note, formatDate, search } from "./notes.js";
+import { Note, difference, formatDate, freeName, search } from "./notes.js";
 import { Preview } from "./preview.js";
 
 const folder = () => `${home()}/Documents/Scratchpad`;
@@ -16,7 +16,7 @@ async function command(...args) {
 
 const files = {
   // Newest first.
-  names: async () => (await command("ls", "-t", folder())).split("\n").filter(file => file.endsWith(".md")).map(file => file.slice(0, -3)),
+  names: async (dir = folder()) => (await command("ls", "-t", dir)).split("\n").filter(file => file.endsWith(".md")).map(file => file.slice(0, -3)),
   read: name => readTextFile(path(name)),
   write: (name, text, expected) => writeTextFile(path(name), text, expected),
   edited: async name => new Date(Number(await command("date", "-r", path(name), "+%s")) * 1000),
@@ -31,13 +31,15 @@ export default class ScratchPad extends View {
     this.jobs = [];
     this.preview = new Preview();
     this.editor = EditorState.new({ language: "text", value: "", line_numbers: false, folding: false, soft_wrap: true });
-    // Text an agent adds shouldn't move the cursor.
+    // What an agent changes goes in as an edit. The editor's set_value would move the cursor and clear undo.
     this.text = {
       value: () => this.editor.value(),
-      set_value: text => {
-        const { start, end } = this.editor.selected_range();
-        this.editor.set_value(text);
-        this.editor.set_selected_range({ start: Math.min(start, text.length), end: Math.min(end, text.length) });
+      set_value: next => {
+        const cursor = this.editor.selected_range(), { start, end, text } = difference(this.editor.value(), next);
+        const moved = at => Math.min(next.length, at > start && at >= end ? at + text.length - (end - start) : at);
+        this.editor.set_selected_range({ start, end });
+        this.editor.replace(text);
+        this.editor.set_selected_range({ start: moved(cursor.start), end: moved(cursor.end) });
       },
     };
     this.title = InputState.new({ placeholder: "Name this note" });
@@ -80,16 +82,17 @@ export default class ScratchPad extends View {
   }
 
   // Runs one job at a time, so saving, renaming and opening can't overlap.
-  later(cx, job) {
-    this.jobs.push(job);
+  later(cx, job, failed = "Not saved") {
+    this.jobs.push({ job, failed });
     if (this.jobs.length > 1) return;
     cx.spawn(async cx => {
       while (this.jobs.length) {
+        const { job, failed } = this.jobs[0];
         try {
-          await this.jobs[0]();
+          await job();
           this.edited = this.note.name ? formatDate(await files.edited(this.note.name)) : null;
           this.problem = null;
-        } catch (error) { this.problem = `Not saved: ${error?.message ?? error}`; }
+        } catch (error) { this.problem = `${failed}: ${error?.message ?? error}`; }
         this.jobs.shift();
       }
       // Leaves a name that's being typed alone.
@@ -137,6 +140,32 @@ export default class ScratchPad extends View {
     cx.notify();
   }
 
+  remove(cx) {
+    const name = this.note.name;
+    this.actions = null;
+    this.later(cx, async () => {
+      await this.note.sync(this.text);
+      await command("trash", path(name));
+      if (this.note.name === name) await this.load(null);
+    }, "Not removed");
+    cx.notify();
+  }
+
+  download(cx) {
+    const name = this.note.name;
+    this.actions = null;
+    cx.notify();
+    cx.spawn(async cx => {
+      const target = await pickFolder({ prompt: "Download" });
+      if (target) this.later(cx, async () => {
+        await this.note.sync(this.text);
+        const copy = `${target}/${freeName(name, await files.names(target))}.md`;
+        await command("cp", path(name), copy);
+        notify({ title: "Note downloaded", body: copy });
+      }, "Not downloaded");
+    });
+  }
+
   toggleMenu(open, cx) {
     this.menu = open;
     cx.notify();
@@ -178,7 +207,8 @@ export default class ScratchPad extends View {
           .on_click((_e, cx) => { this.viewing = !this.viewing; cx.notify(); }).child("Markdown"))
         .child(this.renderMenu(t))
         .child(div().id("note-new").flex_none().p(5).rounded(6).text_color(t.muted).cursor_pointer().hover(s => s.bg(t.hover)).tooltip("New note")
-          .on_click((_e, cx) => this.open(null, cx)).child(svg("mods/workspace-chrome/plus.svg").size(14))))
+          .on_click((_e, cx) => this.open(null, cx)).child(svg("mods/workspace-chrome/plus.svg").size(14)))
+        .when(Boolean(this.note.name), el => el.child(this.renderActions(t))))
       .when(Boolean(this.problem), el => el.child(div().flex_none().px(14).py(8).text_size(12).text_color(t.blocked).child(this.problem)))
       .child(this.viewing ? this.preview.render(this.editor.value(), cx, t) : v_flex().flex_1().min_h(0).px(7).py(8)
         .child(Editor.new(this.editor).font_family(font_family).text_size(font_size).flex_1().min_h(0)));
@@ -192,6 +222,31 @@ export default class ScratchPad extends View {
       .on_mouse_down("left", (_e, cx) => this.toggleMenu(!open, cx))
       .child("Notes").child(svg("mods/files/chevron-down.svg").size(12));
     return Popup.new("notes-popup", trigger).anchor("top_right").when(open, el => el.content(this.renderList(t)));
+  }
+
+  renderActions(t) {
+    const show = (actions, cx) => { this.actions = actions; this.copied = false; cx.notify(); };
+    const open = Boolean(this.actions);
+    const trigger = div().id("note-actions").flex_none().p(5).rounded(6).cursor_pointer().text_color(open ? t.foreground : t.muted)
+      .when(open, el => el.bg(t.selected)).hover(s => s.bg(t.hover)).tooltip("Note actions")
+      .on_mouse_down("left", (_e, cx) => show(open ? null : "menu", cx)).child(svg("mods/scratchpad/dots.svg").size(14));
+    const item = (id, label, act) => div().id(`note-${id}`).px(10).py(5).rounded(6).cursor_pointer().hover(s => s.bg(t.hover)).on_click((_e, cx) => act(cx)).child(label);
+    const button = (id, label, act) => div().id(`note-${id}`).px(10).py(4).rounded(6).text_size(12).cursor_pointer().border_1().border_color(t.border).hover(s => s.bg(t.hover)).on_click((_e, cx) => act(cx)).child(label);
+    const list = () => v_flex().id("note-actions-list").w(this.actions === "sure" ? 220 : 150).p(4).rounded(8).border_1().border_color(t.border).bg(t.popover).shadow_md()
+      .on_mouse_down_out((_e, cx) => show(null, cx))
+      .children(this.actions === "sure" ? [
+        v_flex().p(8).gap(10)
+          .child(div().font_semibold().child("Are you sure?"))
+          .child(div().text_size(12).text_color(t.muted).child("This note will move to the Trash."))
+          .child(h_flex().gap(8).justify_end()
+            .child(button("keep", "Cancel", cx => show(null, cx)))
+            .child(button("remove-sure", "Remove", cx => this.remove(cx)).text_color(t.blocked))),
+      ] : [
+        item("copy", this.copied ? "Copied" : "Copy", cx => { cx.write_to_clipboard(this.editor.value()); this.copied = true; cx.notify(); }),
+        item("download", "Download", cx => this.download(cx)),
+        item("remove", "Remove", cx => show("sure", cx)).text_color(t.blocked),
+      ]);
+    return Popup.new("note-actions-popup", trigger).anchor("top_right").when(open, el => el.content(list()));
   }
 
   renderList(t) {

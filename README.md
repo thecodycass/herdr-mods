@@ -83,6 +83,8 @@ Click **Scratch Pad**, next to Files and Changes, to take notes in the side pane
 - Click a note's name to change it. The date below it is when the note last changed.
 - Click **Markdown** to see the note formatted, with Mermaid diagrams drawn. Click it again to edit. Diagrams need the [Markdown mod](#markdown-mod) and [Node](https://nodejs.org).
 - Open **Notes** to search by name or by what's in them.
+- Open the **⋮** menu to copy, download or remove a note. Removed notes go to the Trash.
+- Press Cmd-Z to undo and Cmd-Shift-Z to redo, including what an agent changed.
 - Ask an agent to add to your notes or look something up in them. What it adds shows up straight away, even while you're typing.
 
 ### Install
@@ -118,12 +120,13 @@ Click **Scratch Pad**, next to Files and Changes, to take notes in the side pane
    }
    ```
 
-5. So Claude Code can find your notes from any project, copy the skill:
+5. So agents can find your notes from any project, copy the skill. The first line is for Claude Code, and the second is for Codex, Grok and other agents that use the shared skills folder:
 
    ```sh
    rsync -a scratchpad-mod/skills/scratchpad/ ~/.claude/skills/scratchpad/
+   rsync -a scratchpad-mod/skills/scratchpad/ ~/.agents/skills/scratchpad/
    ```
 
-To update the mod, run `git pull`, then both `rsync` lines again.
+To update the mod, run `git pull`, then the `rsync` lines again.
 
 [RECIPE.md](scratchpad-mod/RECIPE.md) explains how it works. To test a change, run `npm test` in `scratchpad-mod`.
