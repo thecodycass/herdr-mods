@@ -16,7 +16,7 @@ Use `git` and the `gh` CLI. The repo is public, and people install mods from `ma
 Herdr's gallery finds public repos by topic, and one repo can hold several mods and layouts.
 
 1. Push it to `main`.
-2. Always add the topic: `gh repo edit --add-topic herdr-mod` for a mod, or `herdr-layout` for a layout. Adding one that's already there does nothing.
+2. Always add the topic: `gh repo edit --add-topic herdr-mod` for a mod, or `herdr-layout` for a layout. Adding one that's already there does nothing. If GitHub answers 403, the signed-in account can't change topics, so ask the repo's owner to add it under About on the repo's page.
 3. Check it's there with `gh repo view --json repositoryTopics`. The mod should be on the [gallery](https://herdr.dev/gallery/) within the hour.
 
 These are Herdr's prompts for it. For a mod:
