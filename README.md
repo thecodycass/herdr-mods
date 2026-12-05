@@ -50,3 +50,13 @@ in questions-mod/README.md.
 Before you start, check that Node is installed here and on the other machines my agents
 run on. If it's missing, ask me before installing it.
 ```
+
+## Tunnels mod
+
+Open `localhost` links from your other machines, and see and disconnect your SSH tunnels. [See all the details](tunnels-mod/README.md)
+
+```text
+Install the Tunnels mod for Herdr. Clone https://github.com/thecodycass/herdr-mods
+to ~/herdr-mods, or pull it if it's already there. Then follow the Install steps
+in tunnels-mod/README.md.
+```
