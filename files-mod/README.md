@@ -2,7 +2,7 @@
 
 Herdr's Files panel, made for reading and editing. Click **Edit** on any text file to change it, then press Cmd-S to save. Markdown files show formatted, with Mermaid diagrams drawn. Click a folder in the panel's header to browse anywhere, such as `~` to edit your `.zshrc`.
 
-<img src="demo.gif" width="420" alt="Opening a Markdown file in the Files panel, adding a step to its diagram, saving, and seeing the diagram redrawn">
+<img src="demo.gif" width="420" alt="Opening a code file in the Files panel, clicking Edit and saving a change, then editing a Markdown file and seeing it formatted">
 
 - Works for files on your Mac and on machines connected to Herdr.
 - The panel follows your terminal's folder. Click `~` or any folder above it in the header to go there, and **Follow terminal** to go back.
