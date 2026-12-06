@@ -1,19 +1,22 @@
-# md-files
+# md-files (Files+)
 
-Herdr's Files panel, with Markdown files shown formatted, Mermaid diagrams drawn, and a switch to edit the file as plain text. It works for files on this computer and on other machines.
+Herdr's Files panel, with an Edit switch for every text file, Markdown files shown formatted with Mermaid diagrams drawn, and a header path you click to browse other folders. It works for files on this computer and on other machines.
 
 ![md-files](preview.png)
 
 ## What you see
 
 - The shipped Files panel (0.1.18): a 42px header, then the folder tree with Git marks. A file with unsaved text says `Unsaved` in `accent`.
-- A `.md`, `.markdown` or `.mdx` file adds a `Markdown | Edit` switch at the right of the header, and a `Save` button (`solid`) while there is unsaved text. Other files look as they do in the shipped panel.
+- The header's right side shows the folder as a path: `~` inside the home folder, otherwise `/`, then each folder, separated by a dim `/`. Over four parts, it keeps the first and the last three with `…` between. Every part but the last is clicked to show that folder. While the panel shows a folder that isn't the terminal's, a 30px bar under the header says `Not following the terminal`, with a `Follow terminal` button in `accent`.
+- An open text file adds a switch at the right of the header: `Markdown | Edit` for `.md`, `.markdown` and `.mdx`, `View | Edit` for other files. A `Save` button (`solid`) shows while there is unsaved text.
 - **Markdown:** formatted text in Helvetica Neue (Herdr's interface font has no bold), with 16px side padding. Front matter shows as a YAML code block. Diagrams use the theme's colors, shrink to fit down to 60%, then scroll sideways. One that can't be drawn shows the reason and its source.
-- **Edit:** a wrapping Markdown editor with line numbers, in the terminal font.
+- **View:** other files in a read-only code editor, with syntax colors and line numbers, in the terminal font.
+- **Edit:** an editor with line numbers in the terminal font. Markdown wraps long lines; other files don't.
 
 ## How it behaves
 
-- Files open in Markdown, or in Edit when they have unsaved text.
+- Files open in Markdown or View, or in Edit when they have unsaved text. Switching keeps the place in the file.
+- A folder picked in the header is kept until the terminal's folder changes or the person picks another terminal; then the panel follows the terminal again.
 - Save or Cmd-S writes the file. Nothing saves by itself.
 - An open file follows changes on disk: at once on this computer, within 3 seconds on another machine while the window is active.
 - If the file changed on disk while being edited, saving is refused and a bar offers `Keep mine` or `Use the file's`.
@@ -24,7 +27,8 @@ Herdr's Files panel, with Markdown files shown formatted, Mermaid diagrams drawn
 ## Built from
 
 - `main.js`: the shipped `files` mod, with the open file moved to `document.js`. It opens images with the [image viewer mod](../image-viewer-mod/RECIPE.md) when that's installed.
-- `document.js`: reading, formatting, editing and the header controls for one open file.
+- `document.js`: reading, formatting, editing and the header controls for one open file. An editor can't switch read-only on and off, so View and Edit each have their own.
+- `crumbs.js`: the folders in the header's path. It imports nothing, so Node can test it.
 - `link.js`: handles the Cmd-click, and passes the file to the panel through shared `md-files.open`. `locate.js` finds the file's full path on its own machine, and Node can test it.
 - `save.js`: saving, and unsaved text in `localStorage` by machine and full path. It imports nothing, so Node can test it.
 - `mermaid.js`: splits out diagrams and turns the renderer's SVG into plain colors, which Herdr's image loader needs. From [herdr-files-plus](https://github.com/jjongkwann/herdr-files-plus).
@@ -51,3 +55,5 @@ Herdr's Files panel, with Markdown files shown formatted, Mermaid diagrams drawn
 - A file changed by another program updates while being read, and asks which version to keep while being edited.
 - Cmd-clicking a file's path in a terminal on another machine opens it in the panel.
 - Unsaved text is still there after switching space and after quitting Herdr.
+- A file that isn't Markdown opens read-only, and after Edit, Cmd-S saves it.
+- Clicking `~` in the header shows the home folder, and `Follow terminal` goes back.

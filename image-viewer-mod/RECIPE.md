@@ -4,7 +4,7 @@ Shows images in the `md-files` panel, with pinch-to-zoom and a color picker.
 
 ![Image viewer](preview.png)
 
-This is an add-on to [md-files](https://github.com/thecodycass/herdr-mods/tree/main/markdown-mod), so install that first. Then copy `mods/md-files/image-viewer/` into the installed `md-files` folder. Don't rename `md-files` or install this as a separate mod, because it only works from there.
+This is an add-on to [md-files](https://github.com/thecodycass/herdr-mods/tree/main/files-mod), so install that first. Then copy `mods/md-files/image-viewer/` into the installed `md-files` folder. Don't rename `md-files` or install this as a separate mod, because it only works from there.
 
 ## How it behaves
 

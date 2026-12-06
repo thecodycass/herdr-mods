@@ -1,10 +1,11 @@
-# Markdown mod
+# Files+ mod
 
-Open a Markdown file in Herdr's Files panel and it shows formatted, with Mermaid diagrams drawn. Switch to **Edit** to change the text, then press Cmd-S to save.
+Herdr's Files panel, made for reading and editing. Click **Edit** on any text file to change it, then press Cmd-S to save. Markdown files show formatted, with Mermaid diagrams drawn. Click a folder in the panel's header to browse anywhere, such as `~` to edit your `.zshrc`.
 
 <img src="demo.gif" width="420" alt="Opening a Markdown file in the Files panel, adding a step to its diagram, saving, and seeing the diagram redrawn">
 
 - Works for files on your Mac and on machines connected to Herdr.
+- The panel follows your terminal's folder. Click `~` or any folder above it in the header to go there, and **Follow terminal** to go back.
 - Cmd-click a file an agent mentions in its terminal to open it here. Code files open at the line, as in `main.js:42`.
 - Keeps unsaved text when you go back, switch space or quit Herdr.
 - If the file changed on disk while you were editing, it asks which version to keep.
@@ -24,7 +25,7 @@ You need Herdr Desktop on a Mac. Large diagrams also need [Node](https://nodejs.
 
    ```sh
    cd ~/herdr-mods
-   rsync -a --delete --exclude=image-viewer markdown-mod/mods/md-files/ ~/.config/herdr-app/mods/md-files/
+   rsync -a --delete --exclude=image-viewer files-mod/mods/md-files/ ~/.config/herdr-app/mods/md-files/
    herdr-app check ~/.config/herdr-app/mods/md-files
    ```
 

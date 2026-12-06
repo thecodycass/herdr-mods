@@ -9,7 +9,7 @@ Click an image in Herdr's Files panel and it opens right there. Pinch to zoom, o
 
 ## Install
 
-This adds to the [Markdown mod](../markdown-mod/README.md), so install that first. Then copy this one into Herdr:
+This adds to the [Files+ mod](../files-mod/README.md), so install that first. Then copy this one into Herdr:
 
 ```sh
 cd ~/herdr-mods

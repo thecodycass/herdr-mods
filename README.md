@@ -2,21 +2,21 @@
 
 Mods for my [Herdr](https://herdr.dev) IDE. To install one, copy its prompt and paste it to an agent on the Mac you run Herdr on.
 
-## Markdown mod
+## Files+ mod
 
-Read and edit Markdown files in the side panel. [See all the details](markdown-mod/README.md)
+Browse any folder, and read and edit files in the side panel, with Markdown shown formatted. [See all the details](files-mod/README.md)
 
 ```text
-Install the Markdown mod for Herdr. Clone https://github.com/thecodycass/herdr-mods
+Install the Files+ mod for Herdr. Clone https://github.com/thecodycass/herdr-mods
 to ~/herdr-mods, or pull it if it's already there. Then follow the Install steps
-in markdown-mod/README.md.
+in files-mod/README.md.
 
 Before you start, check that Node is installed. If it isn't, ask me before installing it.
 ```
 
 ## Image viewer mod
 
-View images and pick colors in the side panel. The prompt also installs the Markdown mod, which it needs. [See all the details](image-viewer-mod/README.md)
+View images and pick colors in the side panel. The prompt also installs the Files+ mod, which it needs. [See all the details](image-viewer-mod/README.md)
 
 ```text
 Install the Image viewer mod for Herdr. Clone https://github.com/thecodycass/herdr-mods

@@ -22,8 +22,8 @@ export class Preview {
         try { part.diagram = await renderToFile(part.text, { appHome: appHome(), dir: "data/scratchpad", colors, exec, writeTextFile, readTextFile }); }
         catch (error) {
           const message = String(error?.message ?? error);
-          // The Markdown mod has the program that draws them.
-          part.diagram = { error: /module/i.test(message) ? "diagrams need the Markdown mod and Node" : message };
+          // The Files+ mod has the program that draws them.
+          part.diagram = { error: /module/i.test(message) ? "diagrams need the Files+ mod and Node" : message };
         }
         cx.notify();
       }

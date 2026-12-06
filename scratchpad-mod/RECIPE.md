@@ -28,7 +28,7 @@ Named notes in Herdr's side panel, with their own button next to Files and Chang
 
 - `main.js`: draws the button when its props are `{ "part": "button" }`, and the notes when it has none.
 - `notes.js`: saving, renaming, search and dates. `panel.js`: opening and closing the panel. They import nothing, so Node can test them.
-- `preview.js`: the formatted view. `mermaid.js` is the same file as in [md-files](https://github.com/thecodycass/herdr-mods/tree/main/markdown-mod), and finds and colors the diagrams. It comes from [herdr-files-plus](https://github.com/jjongkwann/herdr-files-plus).
+- `preview.js`: the formatted view. `mermaid.js` is the same file as in [md-files](https://github.com/thecodycass/herdr-mods/tree/main/files-mod), and finds and colors the diagrams. It comes from [herdr-files-plus](https://github.com/jjongkwann/herdr-files-plus).
 - `skills/scratchpad/SKILL.md`: tells agents where the notes are. It goes in `~/.claude/skills/scratchpad/` for Claude Code, and `~/.agents/skills/scratchpad/` for Codex, Grok and others.
 - The layout needs two blocks:
   - The button. The `tabs` block goes in a row that takes over its size, followed by a 116px block with `{ "mod": "scratchpad", "props": { "part": "button" } }`.

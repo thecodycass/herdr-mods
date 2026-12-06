@@ -17,7 +17,7 @@ export class OpenFile {
     this.file = file;
     this.drafts = drafts;
     this.markdown = /\.(md|markdown|mdx)$/i.test(file.path);
-    this.mode = "markdown";
+    this.mode = "view";
     this.parts = [];
     this.reads = 0;
     this.edits = 0;
@@ -29,7 +29,7 @@ export class OpenFile {
   }
 
   get dirty() { return this.text !== this.base; }
-  get editable() { return this.markdown && !this.error && typeof this.text === "string" && (this.dirty || !this.large); }
+  get editable() { return !this.error && typeof this.text === "string" && (this.dirty || !this.large); }
 
   close() {
     this.keep();
@@ -37,11 +37,12 @@ export class OpenFile {
     this.timer.cancel();
     this.pending?.cancel();
     this.editor?.release();
-    this.editor = null;
+    this.viewer?.release();
+    this.editor = this.viewer = null;
   }
 
   keep() {
-    if (this.closed || !this.markdown || this.base === undefined) return;
+    if (this.closed || this.base === undefined) return;
     if (this.dirty) this.drafts.set(this.file, this.base, this.text);
     else this.drafts.remove(this.file);
   }
@@ -80,7 +81,7 @@ export class OpenFile {
   }
 
   received(disk, cx) {
-    const draft = this.disk === undefined && this.markdown ? this.drafts.get(this.file) : null;
+    const draft = this.disk === undefined ? this.drafts.get(this.file) : null;
     this.disk = disk;
     if (draft) {
       this.base = draft.base;
@@ -101,10 +102,11 @@ export class OpenFile {
     this.large = disk !== null && tooLarge(disk);
     this.error = disk === null ? "This file is no longer available" : disk.includes("\0") ? "Binary file · no text preview" : null;
     if (this.error) return;
-    if (this.large) this.mode = "markdown";
-    if (this.editor) this.replace(this.shown());
+    if (this.large) this.mode = "view";
+    if (this.editor) this.replace(this.editor, this.shown());
+    if (this.viewer) this.replace(this.viewer, this.shown());
     else if (!this.markdown) {
-      this.edit();
+      this.view();
       // The editor can't scroll to the line until it has been drawn.
       if (this.file.line) cx.timer.after(150, () => this.goTo(this.file.line));
     }
@@ -115,27 +117,35 @@ export class OpenFile {
     return this.text.length > MAX_BYTES ? this.text.slice(0, MAX_BYTES) + "\n… (file truncated)" : this.text;
   }
 
-  replace(text) {
-    const { start, end } = this.editor.selected_range();
-    this.editor.set_value(text);
-    this.editor.set_selected_range({ start: Math.min(start, text.length), end: Math.min(end, text.length) });
+  replace(state, text) {
+    const { start, end } = state.selected_range();
+    state.set_value(text);
+    state.set_selected_range({ start: Math.min(start, text.length), end: Math.min(end, text.length) });
   }
 
   goTo(line) {
     const start = this.shown().split("\n").slice(0, line - 1).join("\n").length + (line > 1 ? 1 : 0);
-    this.editor?.set_selected_range({ start, end: start });
+    (this.mode === "edit" ? this.editor : this.viewer)?.set_selected_range({ start, end: start });
+  }
+
+  options() {
+    const t = theme(), name = this.file.path.split("/").pop(), ext = name.includes(".") ? name.split(".").pop() : "txt";
+    const syntax = { keyword: t.ansi5, string: t.ansi2, comment: t.dim, function: t.ansi4, type: t.ansi3, number: t.ansi1, constant: t.ansi6 };
+    return this.markdown ? { language: "markdown", soft_wrap: true, syntax } : { language: LANG[ext] ?? ext, syntax };
+  }
+
+  // A file that isn't Markdown is shown read-only until Edit. Only from an event handler or a task.
+  view() {
+    if (this.viewer) return this.replace(this.viewer, this.shown());
+    this.viewer = EditorState.new({ ...this.options(), readonly: true, value: this.shown() });
   }
 
   // Only from an event handler or a task: Herdr refuses to create editors while rendering.
   edit() {
     if (this.editor) return;
-    const t = theme(), name = this.file.path.split("/").pop(), ext = name.includes(".") ? name.split(".").pop() : "txt";
-    const syntax = { keyword: t.ansi5, string: t.ansi2, comment: t.dim, function: t.ansi4, type: t.ansi3, number: t.ansi1, constant: t.ansi6 };
-    if (!this.markdown) {
-      this.editor = EditorState.new({ language: LANG[ext] ?? ext, readonly: true, value: this.shown(), syntax });
-      return;
-    }
-    const editor = this.editor = EditorState.new({ language: "markdown", value: this.text, readonly: false, soft_wrap: true, syntax });
+    const editor = this.editor = EditorState.new({ ...this.options(), value: this.text, readonly: false });
+    // Keep the place the person was reading.
+    if (this.viewer) editor.set_selected_range(this.viewer.selected_range());
     editor.on("change", (_e, cx) => {
       if (this.editor !== editor) return;
       const before = this.dirty, edit = ++this.edits;
@@ -150,7 +160,11 @@ export class OpenFile {
     if (mode === "edit") {
       this.edit();
       this.editor.focus();
-    } else this.prepare(cx);
+    } else if (this.markdown) this.prepare(cx);
+    else {
+      this.view();
+      if (this.editor) this.viewer.set_selected_range(this.editor.selected_range());
+    }
     cx.notify();
   }
 
@@ -237,7 +251,7 @@ export class OpenFile {
     const out = [];
     if (this.dirty) out.push(div().id("md-save").flex_none().px(8).py(4).rounded(6).text_size(11).cursor_pointer().bg(t.solid).text_color(t.solid_foreground)
       .on_click((_e, cx) => this.save(cx)).child(this.saving ? "Saving…" : "Save"));
-    out.push(h_flex().flex_none().p(2).gap(2).rounded(7).border_1().border_color(t.border).child(segment("markdown", "Markdown")).child(segment("edit", "Edit")));
+    out.push(h_flex().flex_none().p(2).gap(2).rounded(7).border_1().border_color(t.border).child(segment("view", this.markdown ? "Markdown" : "View")).child(segment("edit", "Edit")));
     return out;
   }
 
@@ -256,9 +270,8 @@ export class OpenFile {
     if (this.error) return div().p(12).text_color(t.dim).child(this.error);
     if (this.text === undefined) return div().p(12).text_color(t.dim).child("Loading file…");
     const font = settings();
-    const editor = () => Editor.new(this.editor).font_family(font.font_family).text_size(font.font_size).flex_1().min_h(0);
-    if (!this.markdown) return editor();
-    if (this.colors && this.colors !== JSON.stringify(colorsFor(t))) this.draw(cx);
+    const editor = state => Editor.new(state).font_family(font.font_family).text_size(font.font_size).flex_1().min_h(0);
+    if (this.markdown && this.colors && this.colors !== JSON.stringify(colorsFor(t))) this.draw(cx);
     return v_flex().id("md-file").flex_1().min_h(0)
       .on_key_down((e, cx) => {
         if (e.keystroke !== "cmd-s") return;
@@ -266,7 +279,9 @@ export class OpenFile {
         cx.stop_propagation();
       })
       .when(Boolean(this.conflict || this.problem), el => el.child(this.notice(t)))
-      .child(this.mode === "edit" && this.editor ? editor() : this.preview(t));
+      .child(this.mode === "edit" && this.editor ? editor(this.editor)
+        : !this.markdown ? (this.viewer ? editor(this.viewer) : div().p(12).text_color(t.dim).child("Loading file…"))
+        : this.preview(t));
   }
 
   preview(t) {

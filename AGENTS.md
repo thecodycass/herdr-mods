@@ -22,7 +22,7 @@ A layout's folder is `<name>-layout/`. It also has `layouts/<name>.json`, and `m
 
 Herdr only lets a mod load files from its own folder. So an add-on to another mod goes in `mods/<that mod>/<add-on>/`, and its recipe says to install the other mod first. `image-viewer-mod` is an example.
 
-A mod that starts as a copy of one of Herdr's own needs Herdr's Apache-2.0 `LICENSE` in its folder, like `markdown-mod`.
+A mod that starts as a copy of one of Herdr's own needs Herdr's Apache-2.0 `LICENSE` in its folder, like `files-mod`.
 
 ## Finishing a mod or layout
 

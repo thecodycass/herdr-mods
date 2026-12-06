@@ -4,6 +4,7 @@ import { v_flex, h_flex } from "gpui-base";
 import { spaces, panes, focused, exec, watchFolder, theme, window, shared } from "herdr";
 import { OpenFile } from "./document.js";
 import { Drafts } from "./save.js";
+import { crumbs } from "./crumbs.js";
 
 // The panels share data in one VM, but their host tasks belong to separate copies.
 const scans = globalThis[Symbol.for("herdr.repoStatus.v2")] ??= new Map();
@@ -55,7 +56,6 @@ function location() {
   const on = f?.pane === null ? (f.terminal?.includes("/") ? f.terminal.split("/")[0] : null) : space?.machine ?? null;
   return { cwd: pane?.cwd || f?.cwd || space?.folder, on, space: space?.id };
 }
-const key = () => JSON.stringify(location());
 const PER_FOLDER = 500, TOTAL = 5000;
 
 async function directory(path, on) {
@@ -88,7 +88,7 @@ export default class Files extends View {
     this.saved = new Map(); this.unsaved = new Map(); this.drafts = new Drafts(localStorage);
     // The image viewer is installed separately, and may be missing.
     cx.spawn(async () => { this.images = await import("./image-viewer/viewer.js").catch(() => null); });
-    this.entries = new Map(); this.folders = new Set(); this.pending = new Set(); this.marks = {};
+    this.entries = new Map(); this.folders = new Set(); this.pending = new Set(); this.marks = {}; this.homes = new Map();
     this.refresh(cx);
     cx.timer.every(500, cx => this.refreshIfDue(cx));
   }
@@ -130,8 +130,37 @@ export default class Files extends View {
     });
   }
 
+  // The terminal's folder, or the one picked in the header until the terminal moves.
+  here() {
+    const base = location();
+    if (this.browse?.from !== JSON.stringify(base)) {
+      this.browse = null;
+      return base;
+    }
+    return { ...base, cwd: this.browse.path };
+  }
+
+  key() { return JSON.stringify(this.here()); }
+
+  go(path, cx) {
+    const base = location();
+    this.browse = path === base.cwd ? null : { from: JSON.stringify(base), path };
+    cx.notify();
+  }
+
+  home(on, cx) {
+    const machine = on ?? "";
+    if (this.homes.has(machine) || (!on && window()?.platform === "windows")) return this.homes.get(machine);
+    this.homes.set(machine, null);
+    cx.spawn(async cx => {
+      const r = await exec("sh", ["-c", 'printf %s "$HOME"'], { on }).catch(() => null);
+      if (r?.code === 0 && r.stdout.startsWith("/")) { this.homes.set(machine, r.stdout); cx.notify(); }
+    });
+    return null;
+  }
+
   current(context) {
-    return this.context === context && key() === context.key;
+    return this.context === context && this.key() === context.key;
   }
 
   async loadFolder(path, context) {
@@ -144,7 +173,7 @@ export default class Files extends View {
   }
 
   refresh(cx) {
-    const { cwd, on, space } = location(), next = key();
+    const here = this.here(), { cwd, on, space } = here, next = JSON.stringify(here);
     const visiting = next !== this.context?.key;
     if (visiting) {
       const editing = Boolean(this.doc?.dirty), stay = editing && this.context.space === space;
@@ -277,8 +306,24 @@ export default class Files extends View {
     return out;
   }
 
+  // The folder shown, as folders to click: ~ and the ones above lead out of the terminal's folder.
+  path(t, cx) {
+    const list = crumbs(this.root, this.home(this.on, cx));
+    const out = [];
+    list.forEach((crumb, i) => {
+      const last = i === list.length - 1;
+      if (i > 0 && list[i - 1].label !== "/") out.push(div().flex_none().text_color(t.dim).child("/"));
+      out.push(div().id(`files-crumb-${i}`).flex_none().px(3).rounded(4).max_w(150).truncate()
+        .text_color(last ? t.foreground : t.muted)
+        .when(!last && crumb.path !== null, el => el.cursor_pointer().hover(s => s.bg(t.hover).text_color(t.foreground))
+          .on_click((_e, cx) => this.go(crumb.path, cx)))
+        .child(crumb.label));
+    });
+    return h_flex().id("files-path").flex_1().min_w(0).justify_end().overflow_hidden().gap(1).text_size(12).children(out);
+  }
+
   render(cx) {
-    if (key() !== this.context?.key) this.refresh(cx);
+    if (this.key() !== this.context?.key) this.refresh(cx);
     else this.refreshIfDue(cx);
     this.openClicked(cx);
     const t = theme(), doc = this.doc;
@@ -287,8 +332,12 @@ export default class Files extends View {
       .child(h_flex().h(42).flex_none().px(14).gap(8).items_center().border_b(1).border_color(t.border)
         .when(Boolean(doc), el => el.child(div().id("files-back").w(20).cursor_pointer().text_color(t.muted).on_click((_e, cx) => { this.show(null, cx); cx.notify(); }).child("←")))
         .child(div().font_semibold().child("Files"))
-        .child(div().flex_1().min_w(0).truncate().text_right().text_size(12).text_color(t.dim).child(title))
+        .child(doc ? div().flex_1().min_w(0).truncate().text_right().text_size(12).text_color(t.dim).child(title) : this.path(t, cx))
         .children(doc?.tools(t) ?? []))
+      .when(!doc && Boolean(this.browse), el => el.child(h_flex().h(30).flex_none().px(14).gap(8).items_center().border_b(1).border_color(t.border).bg(t.raised).text_size(12)
+        .child(div().flex_1().min_w(0).truncate().text_color(t.dim).child("Not following the terminal"))
+        .child(div().id("files-follow").flex_none().px(8).py(2).rounded(6).cursor_pointer().text_color(t.accent).hover(s => s.bg(t.hover))
+          .on_click((_e, cx) => { this.browse = null; cx.notify(); }).child("Follow terminal"))))
       .when(!doc, el => el.child(v_flex().id("files-tree").flex_1().min_h(0).overflow_y_scrollbar().p(6).children(this.rows("", 0, [], t))
         .when(Boolean(this.error) || !this.entries.get("")?.length, el => el.child(div().p(8).text_size(12).text_color(t.dim).child(this.error || (this.loading ? "Loading files…" : this.root ? "No files" : "No folder"))))
         .when(this.limited, el => el.child(div().p(8).text_size(11).text_color(t.dim).child("File list limited to 500 entries per folder and 5,000 total")))))

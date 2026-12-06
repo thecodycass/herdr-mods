@@ -14,7 +14,7 @@ Click **Scratch Pad**, next to Files and Changes, to take notes in the side pane
 
 ## Install
 
-You need Herdr Desktop on a Mac. Diagrams also need [Node](https://nodejs.org) and the [Markdown mod](../markdown-mod/README.md).
+You need Herdr Desktop on a Mac. Diagrams also need [Node](https://nodejs.org) and the [Files+ mod](../files-mod/README.md).
 
 1. If you don't have this repo yet, get it:
 
