@@ -10,6 +10,7 @@ Named notes in Herdr's side panel, with their own button next to Files and Chang
 - The panel has a 54px header: the note's name, which can be edited, then a `Markdown` button, a `Notes` menu, a `+` button and a `⋮` menu. Below the name is when the note last changed, like `Jan 2, 2026 2:40pm`.
 - Below it is the note, in the terminal font. Long lines wrap.
 - The `Notes` menu is 260px wide, with a search field above the list of notes, newest first.
+- When text is selected in a terminal, an orange `Add to scratchpad` button floats at the pointer: 28px high, 12px bold white text on `#f97316`, with the notepad icon.
 
 ## How it behaves
 
@@ -22,11 +23,14 @@ Named notes in Herdr's side panel, with their own button next to Files and Chang
 - Cmd-Z and Cmd-Shift-Z undo and redo, including changes made by agents. Opening another note starts a new history.
 - Changes made by other programs show up in the open note. Text added to the end is combined with what's being typed. If both sides changed the note in ways that can't be combined, what was typed is saved as another note.
 - The last open note comes back after restarting Herdr. Every space shows the same notes, and remembers whether the panel was open.
+- Selecting text in a terminal floats `Add to scratchpad` where the drag stopped, 0.35 seconds after the selection stops changing. It doesn't take the keyboard. Clearing the selection, selecting something else or moving focus closes it.
+- Clicking it copies the selection into a new note named after its first line, opens the panel on that note without taking the keyboard, and clears the selection. The text loses the indent every line shares, an agent's reply marker such as `⏺`, and the line breaks the agent added to fit the terminal. List items, headings, code and short lines keep their own lines.
 - It doesn't show agents' status.
 
 ## Built from
 
-- `main.js`: draws the button when its props are `{ "part": "button" }`, and the notes when it has none.
+- `main.js`: draws the button when its props are `{ "part": "button" }`, the floating `Add to scratchpad` when they're `{ "part": "add" }`, and the notes when it has none. The tab row's button is always there, so it watches `focused().selection` and opens the floating one as a `window` overlay with `frame: "none"` at the pointer.
+- `selection.js`: when the selection changed, tidying the copied text and joining lines back up, and the note's name. It imports nothing, so Node can test it.
 - `notes.js`: saving, renaming, search and dates. `panel.js`: opening and closing the panel. They import nothing, so Node can test them.
 - `preview.js`: the formatted view. `mermaid.js` is the same file as in [md-files](https://github.com/thecodycass/herdr-mods/tree/main/files-mod), and finds and colors the diagrams. It comes from [herdr-files-plus](https://github.com/jjongkwann/herdr-files-plus).
 - `skills/scratchpad/SKILL.md`: tells agents where the notes are. It goes in `~/.claude/skills/scratchpad/` for Claude Code, and `~/.agents/skills/scratchpad/` for Codex, Grok and others.
@@ -45,6 +49,9 @@ Named notes in Herdr's side panel, with their own button next to Files and Chang
 - The button is drawn to match the `tabs` mod. The default layout now uses `sheet-tabs`, where its height and bottom line will look slightly different.
 - Diagrams are drawn by `md-files/render.mjs`, so they need that mod installed, and Node. Without them, the note shows the diagram's source.
 - `trash` comes with recent versions of macOS. Without it, Remove shows an error and the note stays.
+- Herdr gives a mod the selected cells, not the text or where it is on screen. The text comes from `terminal.copy` and the clipboard, and the button goes at the pointer.
+- Open the floating button as a `window`. A popup takes the keyboard, so typing to the agent would stop working.
+- The floating button and the panel are separate copies. The button writes the note and sets shared `scratchpad.open`, and the panel opens what it names. Asks older than 10 seconds are ignored, so a panel that starts later doesn't reopen an old one.
 - Windows isn't supported.
 
 ## Done when
@@ -54,3 +61,4 @@ Named notes in Herdr's side panel, with their own button next to Files and Chang
 - A note can be written, named, closed and found again by searching for a word in it.
 - A line added to the open note's file from a terminal shows up in the panel.
 - A note with a Mermaid flowchart shows it drawn after clicking `Markdown`.
+- Selecting an agent's wrapped reply and clicking `Add to scratchpad` opens a new note with whole sentences on one line each, and you can keep typing in the terminal.

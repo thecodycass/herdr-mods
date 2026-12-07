@@ -1,9 +1,10 @@
 import { View, div, svg } from "gpui-kit";
 import { v_flex, h_flex, Editor, EditorState, Input, InputState, Popup } from "gpui-base";
-import { checking, exec, home, layout, notify, pickFolder, props, readTextFile, run, settings, setShared, shared, theme, watchFolder, writeTextFile } from "herdr";
+import { checking, closeOverlay, exec, focused, home, layout, notify, openOverlay, pickFolder, props, readTextFile, run, settings, setShared, shared, theme, watchFolder, writeTextFile } from "herdr";
 import { isOpen, toggle } from "./panel.js";
 import { Note, difference, formatDate, freeName, search } from "./notes.js";
 import { Preview } from "./preview.js";
+import { selectionKey, tidy, titleFor, wanted } from "./selection.js";
 
 const folder = () => `${home()}/Documents/Scratchpad`;
 const path = name => `${folder()}/${name}.md`;
@@ -25,7 +26,9 @@ const files = {
 
 export default class ScratchPad extends View {
   init(_props, cx) {
-    this.button = props()?.part === "button";
+    this.part = props()?.part;
+    if (this.part === "add") return;
+    this.button = this.part === "button";
     if (this.button) return this.remember();
     this.note = new Note(files);
     this.jobs = [];
@@ -76,7 +79,8 @@ export default class ScratchPad extends View {
   }
 
   async close() {
-    if (this.button) return;
+    if (this.button && this.floating) closeOverlay(this.floating);
+    if (this.part) return;
     await this.note.sync(this.text);
     await localStorage.flush();
   }
@@ -180,7 +184,83 @@ export default class ScratchPad extends View {
 
   render(cx) {
     const t = theme();
-    return this.button ? this.renderButton(t) : this.renderNotes(t, cx);
+    if (this.part === "add") return this.renderAdd(t);
+    if (this.button) {
+      this.watchSelection(cx);
+      return this.renderButton(t);
+    }
+    // The floating button asked for a note to be shown.
+    const ask = shared("scratchpad.open");
+    if (wanted(ask, this.asked)) {
+      this.asked = ask.at;
+      cx.timer.after(0, cx => this.show(ask.name, cx));
+    }
+    return this.renderNotes(t, cx);
+  }
+
+  // Shows the note without taking the keyboard, so you can keep typing to your agent.
+  show(name, cx) {
+    this.menu = false;
+    this.viewing = false;
+    this.rename(cx);
+    this.later(cx, () => this.load(name));
+    cx.notify();
+  }
+
+  // The tab row's button is always there, so it floats "Add to scratchpad" by text selected in a terminal.
+  watchSelection(cx) {
+    const key = selectionKey(focused());
+    if (key === this.selected) return;
+    this.selected = key;
+    if (this.floating) closeOverlay(this.floating);
+    this.floating = null;
+    if (!key || checking()) return;
+    // Waits for the drag to stop.
+    cx.timer.after(350, () => {
+      if (this.selected !== key || this.floating) return;
+      this.floating = openOverlay({
+        mod: "scratchpad", kind: "window", frame: "none", at: "pointer",
+        props: { part: "add", terminal: focused()?.terminal },
+      });
+    });
+  }
+
+  renderAdd(t) {
+    return h_flex().id("scratchpad-add").h(28).px(10).gap(6).items_center().rounded(8).text_size(12)
+      // Orange, so it stands out against the terminal.
+      .bg("#f97316").border_1().border_color("#ea580c").shadow_md().text_color("#ffffff").font_semibold()
+      .cursor_pointer().hover(s => s.bg("#ea580c"))
+      .on_mouse_down("left", (_e, cx) => cx.stop_propagation())
+      .on_click((_e, cx) => this.add(cx))
+      .child(svg("mods/scratchpad/notepad.svg").size(14)).child(this.adding ? "Adding…" : "Add to scratchpad");
+  }
+
+  // Copies the selection into a new note and shows it.
+  add(cx) {
+    if (this.adding) return;
+    this.adding = true;
+    cx.notify();
+    const { terminal, overlay } = props();
+    const before = cx.read_from_clipboard();
+    run("terminal.copy");
+    cx.spawn(async cx => {
+      await cx.sleep(60);
+      const text = tidy(cx.read_from_clipboard() ?? "");
+      // Leaves the clipboard as it was for people who turned off copy on select.
+      if (settings().copy_on_select === false && before !== undefined) cx.write_to_clipboard(before);
+      try {
+        if (!text) throw new Error("Nothing was selected");
+        await command("mkdir", "-p", folder());
+        const note = new Note(files);
+        await note.create(titleFor(text), `${text}\n`);
+        setShared("scratchpad.open", { name: note.name, at: Date.now() });
+        if (!isOpen(layout())) toggle(layout(), run);
+        run("terminal.clear_selection", { terminal });
+      } catch (error) {
+        notify({ title: "Not added to the scratch pad", body: String(error?.message ?? error), level: "error" });
+      }
+      closeOverlay(overlay);
+    });
   }
 
   // Matches the Files and Changes buttons in Herdr's tab row.

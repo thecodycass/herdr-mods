@@ -2,9 +2,10 @@
 
 Click **Scratch Pad**, next to Files and Changes, to take notes in the side panel. You see the same notes in every space.
 
-<img src="demo.gif" width="420" alt="Clicking the Scratch Pad button, writing a note, viewing a flowchart an agent added to it, and searching for another note">
+<img src="demo.gif" width="420" alt="Clicking the Scratch Pad button, writing a note, viewing a flowchart an agent added to it, and searching for another note, then selecting an agent's reply in a terminal and clicking Add to scratchpad to make it a new note">
 
 - Notes save as you type, as Markdown files in `~/Documents/Scratchpad`.
+- Select text in a terminal and click **Add to scratchpad**, which floats beside it, to put the text in a new note.
 - Click a note's name to change it. The date below it is when the note last changed.
 - Click **Markdown** to see the note formatted, with Mermaid diagrams drawn. Click it again to edit.
 - Open **Notes** to search by name or by what's in them.

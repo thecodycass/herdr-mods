@@ -28,7 +28,7 @@ Before you start, check that Node is installed. If it isn't, ask me before insta
 
 ## Scratch Pad mod
 
-Take notes in the side panel. Your agents can add to them. [See all the details](scratchpad-mod/README.md)
+Take notes in the side panel. Your agents can add to them, and you can add text you select in a terminal with one click. [See all the details](scratchpad-mod/README.md)
 
 ```text
 Install the Scratch Pad mod for Herdr. Clone https://github.com/thecodycass/herdr-mods
