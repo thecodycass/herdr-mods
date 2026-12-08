@@ -23,7 +23,7 @@ Named notes in Herdr's side panel, with their own button next to Files and Chang
 - Cmd-Z and Cmd-Shift-Z undo and redo, including changes made by agents. Opening another note starts a new history.
 - Changes made by other programs show up in the open note. Text added to the end is combined with what's being typed. If both sides changed the note in ways that can't be combined, what was typed is saved as another note.
 - The last open note comes back after restarting Herdr. Every space shows the same notes, and remembers whether the panel was open.
-- Selecting text in a terminal floats `Add to scratchpad` where the drag stopped, 0.35 seconds after the selection stops changing. It doesn't take the keyboard. Clearing the selection, selecting something else or moving focus closes it.
+- Selecting text in a terminal floats `Add to scratchpad` where the drag stopped, 0.35 seconds after the selection stops changing. Programs that track the mouse, such as Claude Code in full-screen mode, get a plain drag and draw their own highlight, so Herdr has no selection; holding Shift while dragging makes Herdr select instead. It doesn't take the keyboard. Clearing the selection, selecting something else or moving focus closes it.
 - Clicking it copies the selection into a new note named after its first line, opens the panel on that note without taking the keyboard, and clears the selection. The text loses the indent every line shares, an agent's reply marker such as `⏺`, and the line breaks the agent added to fit the terminal. List items, headings, code and short lines keep their own lines.
 - It doesn't show agents' status.
 

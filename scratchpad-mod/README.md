@@ -5,8 +5,8 @@ Click **Scratch Pad**, next to Files and Changes, to take notes in the side pane
 <img src="demo.gif" width="420" alt="Clicking the Scratch Pad button, writing a note, viewing a flowchart an agent added to it, and searching for another note, then selecting an agent's reply in a terminal and clicking Add to scratchpad to make it a new note">
 
 - Notes save as you type, as Markdown files in `~/Documents/Scratchpad`.
-- Select text in a terminal and click **Add to scratchpad**, which floats beside it, to put the text in a new note.
-- Click a note's name to change it. The date below it is when the note last changed.
+- Select text in a terminal and click **Add to scratchpad**, which floats beside it, to put the text in a new note. It works in terminals on your other machines too. Some programs, like Claude Code in full-screen mode, use the mouse themselves. In those, hold Shift while you drag so the button shows up.
+- Click **+** to start a new note, and type in it to edit it. Click a note's name to change it. The date below it is when the note last changed.
 - Click **Markdown** to see the note formatted, with Mermaid diagrams drawn. Click it again to edit.
 - Open **Notes** to search by name or by what's in them.
 - Open the **⋮** menu to copy, download or remove a note. Removed notes go to the Trash.
