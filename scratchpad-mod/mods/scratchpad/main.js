@@ -1,10 +1,10 @@
 import { View, div, svg } from "gpui-kit";
 import { v_flex, h_flex, Editor, EditorState, Input, InputState, Popup } from "gpui-base";
-import { checking, closeOverlay, exec, focused, home, layout, notify, openOverlay, pickFolder, props, readTextFile, run, settings, setShared, shared, theme, watchFolder, writeTextFile } from "herdr";
+import { checking, closeOverlay, exec, focused, terminalRows, terminals, home, layout, notify, openOverlay, pickFolder, props, readTextFile, run, settings, setShared, shared, theme, watchFolder, writeTextFile } from "herdr";
 import { isOpen, toggle } from "./panel.js";
 import { Note, difference, formatDate, freeName, search } from "./notes.js";
 import { Preview } from "./preview.js";
-import { selectionKey, tidy, titleFor, wanted } from "./selection.js";
+import { selectedText, selectionKey, tidy, titleFor, wanted } from "./selection.js";
 
 const folder = () => `${home()}/Documents/Scratchpad`;
 const path = name => `${folder()}/${name}.md`;
@@ -241,13 +241,25 @@ export default class ScratchPad extends View {
     this.adding = true;
     cx.notify();
     const { terminal, overlay } = props();
-    const before = cx.read_from_clipboard();
-    run("terminal.copy");
+    // Reads the selection off the screen, which works for every machine. The clipboard is only
+    // the fallback, for a terminal whose view can't be read.
+    const selection = terminals().find(t => t.address === terminal)?.selection ?? (focused()?.terminal === terminal ? focused().selection : null);
+    const direct = selection ? selectedText((from, count) => terminalRows(terminal, from, count), selection) : "";
+    const before = direct ? undefined : cx.read_from_clipboard();
+    if (!direct) run("terminal.copy", { terminal });
     cx.spawn(async cx => {
-      await cx.sleep(60);
-      const text = tidy(cx.read_from_clipboard() ?? "");
+      let raw = direct;
+      // Another machine's copy comes back through that machine, so it waits up to a second for it.
+      for (let i = 0; !raw && i < 20; i++) {
+        await cx.sleep(50);
+        const now = cx.read_from_clipboard();
+        if (now && now !== before) raw = now;
+      }
+      // Copy on select may have put it there already, so the clipboard didn't change.
+      if (!raw) raw = cx.read_from_clipboard();
+      const text = tidy(raw ?? "");
       // Leaves the clipboard as it was for people who turned off copy on select.
-      if (settings().copy_on_select === false && before !== undefined) cx.write_to_clipboard(before);
+      if (!direct && settings().copy_on_select === false && before !== undefined) cx.write_to_clipboard(before);
       try {
         if (!text) throw new Error("Nothing was selected");
         await command("mkdir", "-p", folder());

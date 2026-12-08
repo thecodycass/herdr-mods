@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { selectionKey, tidy, titleFor, wanted } from "../mods/scratchpad/selection.js";
+import { selectedText, selectionKey, tidy, titleFor, wanted } from "../mods/scratchpad/selection.js";
 
 const at = (row, col) => ({ row, col });
 
@@ -75,4 +75,35 @@ test("an agent's reply marker is left out", () => {
   const text = "⏺ The checkout page is ready to try at\n  http://localhost:3000/checkout.\n\n  What to look at:";
   assert.equal(tidy(text), "The checkout page is ready to try at http://localhost:3000/checkout.\n\nWhat to look at:");
   assert.equal(titleFor(tidy(text)), "The checkout page is ready to try at…");
+});
+
+// A fake terminalRows over a few lines of screen text.
+const screen = (lines, wrapped = []) => (from, count) => ({
+  total: lines.length,
+  rows: lines.slice(from, from + count).map((line, i) => ({ cells: [...line].map(ch => ({ text: ch === " " ? "" : ch, wide: false })), wrapped: wrapped.includes(from + i) })),
+});
+
+test("selectedText reads the selection off the terminal's rows", () => {
+  const read = screen(["$ echo hi", "hello-from-pc2   ", "$ next"]);
+  assert.equal(selectedText(read, { start: { row: 1, col: 0 }, end: { row: 1, col: 30 } }), "hello-from-pc2");
+  assert.equal(selectedText(read, { start: { row: 0, col: 2 }, end: { row: 1, col: 4 } }), "echo hi\nhello");
+  // Dragging upwards gives the same text.
+  assert.equal(selectedText(read, { start: { row: 1, col: 4 }, end: { row: 0, col: 2 } }), "echo hi\nhello");
+  assert.equal(selectedText(read, null), "");
+  assert.equal(selectedText(() => null, { start: { row: 0, col: 0 }, end: { row: 0, col: 3 } }), "");
+});
+
+test("selectedText joins rows the terminal wrapped, and counts wide characters as two columns", () => {
+  const read = screen(["a long line th", "at wrapped", "next"], [0]);
+  assert.equal(selectedText(read, { start: { row: 0, col: 0 }, end: { row: 2, col: 3 } }), "a long line that wrapped\nnext");
+  const wide = () => ({ total: 1, rows: [{ cells: [{ text: "日", wide: true }, { text: "x", wide: false }, { text: "y", wide: false }], wrapped: false }] });
+  assert.equal(selectedText(wide, { start: { row: 0, col: 2 }, end: { row: 0, col: 3 } }), "xy");
+});
+
+test("selectedText reads long selections 128 rows at a time", () => {
+  const lines = Array.from({ length: 300 }, (_, i) => `line ${i}`), calls = [];
+  const read = (from, count) => { calls.push([from, count]); return screen(lines)(from, count); };
+  const text = selectedText(read, { start: { row: 0, col: 0 }, end: { row: 299, col: 20 } });
+  assert.equal(text.split("\n").length, 300);
+  assert.deepEqual(calls, [[0, 128], [128, 128], [256, 44]]);
 });

@@ -49,7 +49,7 @@ Named notes in Herdr's side panel, with their own button next to Files and Chang
 - The button is drawn to match the `tabs` mod. The default layout now uses `sheet-tabs`, where its height and bottom line will look slightly different.
 - Diagrams are drawn by `md-files/render.mjs`, so they need that mod installed, and Node. Without them, the note shows the diagram's source.
 - `trash` comes with recent versions of macOS. Without it, Remove shows an error and the note stays.
-- Herdr gives a mod the selected cells, not the text or where it is on screen. The text comes from `terminal.copy` and the clipboard, and the button goes at the pointer.
+- Herdr gives a mod the selected cells, not the text or where it is on screen. Read the text from the terminal's rows with `terminalRows`, joining rows it marks `wrapped`. Don't rely on `terminal.copy` and the clipboard: for a terminal on another machine the copy arrives too late. Keep it only as a fallback when the rows can't be read. The button goes at the pointer.
 - Open the floating button as a `window`. A popup takes the keyboard, so typing to the agent would stop working.
 - The floating button and the panel are separate copies. The button writes the note and sets shared `scratchpad.open`, and the panel opens what it names. Asks older than 10 seconds are ignored, so a panel that starts later doesn't reopen an old one.
 - Windows isn't supported.

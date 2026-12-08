@@ -66,3 +66,33 @@ export function titleFor(text) {
 export function wanted(ask, handled, now = Date.now()) {
   return Boolean(ask?.name) && ask.at !== handled && now - ask.at < 10000;
 }
+
+// The selected text, read from the terminal's own rows rather than the clipboard, so it works the
+// same for terminals on other machines (whose copy goes through their machine and arrives late).
+// read(from, count): Herdr's terminalRows for the terminal. Rows the terminal wrapped are joined.
+export function selectedText(read, selection) {
+  if (!selection) return "";
+  let [a, b] = [selection.start, selection.end];
+  if (b.row < a.row || (b.row === a.row && b.col < a.col)) [a, b] = [b, a];
+  const lines = [];
+  let joining = false;
+  for (let from = a.row; from <= b.row; from += 128) {
+    const got = read(from, Math.min(128, b.row - from + 1));
+    if (!got) return "";
+    got.rows.forEach((row, i) => {
+      const r = from + i;
+      // Columns: wide characters take two, and their spacer cell isn't listed.
+      let col = 0, text = "";
+      for (const cell of row.cells) {
+        const width = cell.wide ? 2 : 1;
+        if ((r > a.row || col + width > a.col) && (r < b.row || col <= b.col)) text += cell.text || " ";
+        col += width;
+      }
+      const wraps = row.wrapped && r < b.row;
+      if (joining) lines[lines.length - 1] += wraps ? text : text.replace(/\s+$/, "");
+      else lines.push(wraps ? text : text.replace(/\s+$/, ""));
+      joining = wraps;
+    });
+  }
+  return lines.join("\n");
+}
