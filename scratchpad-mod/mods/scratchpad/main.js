@@ -1,7 +1,7 @@
 import { View, div, svg } from "gpui-kit";
 import { v_flex, h_flex, Editor, EditorState, Input, InputState, Popup } from "gpui-base";
 import { checking, closeOverlay, exec, focused, terminalRows, terminals, home, layout, notify, openOverlay, pickFolder, props, readTextFile, run, settings, setShared, shared, theme, watchFolder, writeTextFile } from "herdr";
-import { isOpen, toggle } from "./panel.js";
+import { isOpen, isMaximized, maximize, restore, toggle } from "./panel.js";
 import { Note, difference, formatDate, freeName, search } from "./notes.js";
 import { Preview } from "./preview.js";
 import { selectedText, selectionKey, tidy, titleFor, wanted } from "./selection.js";
@@ -24,12 +24,23 @@ const files = {
   move: (from, to) => command("mv", path(from), path(to)),
 };
 
+const MAXIMIZED = "scratchpad.maximized";   // what maximizing hid, and the panel's size before
+const findPanel = node => node?.id === "panel" ? node : (node?.children ?? []).map(findPanel).find(Boolean);
+
 export default class ScratchPad extends View {
   init(_props, cx) {
     this.part = props()?.part;
     if (this.part === "add") return;
     this.button = this.part === "button";
-    if (this.button) return this.remember();
+    if (this.button) {
+      this.remember();
+      // If something else closes the panel while it's maximized, put back what it covered.
+      if (!checking()) cx.timer.every(1000, () => {
+        const l = layout(), panel = l && findPanel(l);
+        if (panel?.hidden && shared(MAXIMIZED) && !isMaximized(l)) { restore(l, run, shared(MAXIMIZED)); setShared(MAXIMIZED, null); }
+      });
+      return;
+    }
     this.note = new Note(files);
     this.jobs = [];
     this.preview = new Preview();
@@ -282,23 +293,35 @@ export default class ScratchPad extends View {
       .child(h_flex().id("panel-scratchpad").h(26).px(8).gap(5).flex_none().items_center().rounded(6)
         .text_size(12).bg(on ? t.selected : t.chrome).text_color(on ? t.foreground : t.muted)
         .hover(s => s.bg(t.hover)).on_mouse_down("left", (_e, cx) => cx.stop_propagation())
-        .on_click(() => toggle(layout(), run))
+        .on_click(() => { const closing = isOpen(layout()); toggle(layout(), run, shared(MAXIMIZED)); if (closing) setShared(MAXIMIZED, null); })
         .child(svg("mods/scratchpad/notepad.svg").size(14)).child("Scratch Pad"));
+  }
+
+  // Double-clicking the header makes the notes fill the space beside them, and again puts it back.
+  toggleMaximized() {
+    const l = layout();
+    if (isMaximized(l)) { restore(l, run, shared(MAXIMIZED)); setShared(MAXIMIZED, null); return; }
+    const saved = maximize(l, run);
+    if (saved) setShared(MAXIMIZED, saved);
   }
 
   renderNotes(t, cx) {
     const { font_family, font_size } = settings();
+    const own = el => el.on_mouse_down("left", (_e, cx) => cx.stop_propagation());   // controls keep double-clicks
+    const maximized = isMaximized(layout());
     return v_flex().id("scratchpad").size_full().min_h(0).rounded(10).overflow_hidden().bg(t.background).border_1().border_color(t.border).text_color(t.foreground).text_size(13)
-      .child(h_flex().h(54).flex_none().px(14).gap(6).items_center().border_b(1).border_color(t.border)
+      .child(h_flex().id("scratchpad-header").h(54).flex_none().px(14).gap(6).items_center().border_b(1).border_color(t.border)
+        .tooltip(maximized ? "Double-click to make it smaller again" : "Double-click to fill the window")
+        .on_mouse_down("left", (e, _cx) => { if (e.click_count === 2) this.toggleMaximized(); })
         .child(v_flex().flex_1().min_w(0).gap(1)
-          .child(div().font_semibold().child(Input.new(this.title).h(22).text_color(t.foreground)))
+          .child(own(div().id("note-title")).font_semibold().child(Input.new(this.title).h(22).text_color(t.foreground)))
           .when(Boolean(this.edited), el => el.child(div().truncate().text_size(11).text_color(t.dim).child(this.edited))))
-        .child(h_flex().id("note-markdown").h(26).px(8).flex_none().items_center().rounded(6).text_size(12).cursor_pointer()
+        .child(own(h_flex().id("note-markdown")).h(26).px(8).flex_none().items_center().rounded(6).text_size(12).cursor_pointer()
           .text_color(this.viewing ? t.foreground : t.muted).when(Boolean(this.viewing), el => el.bg(t.selected)).hover(s => s.bg(t.hover))
           .tooltip(this.viewing ? "Edit this note" : "View as Markdown")
           .on_click((_e, cx) => { this.viewing = !this.viewing; cx.notify(); }).child("Markdown"))
         .child(this.renderMenu(t))
-        .child(div().id("note-new").flex_none().p(5).rounded(6).text_color(t.muted).cursor_pointer().hover(s => s.bg(t.hover)).tooltip("New note")
+        .child(own(div().id("note-new")).flex_none().p(5).rounded(6).text_color(t.muted).cursor_pointer().hover(s => s.bg(t.hover)).tooltip("New note")
           .on_click((_e, cx) => this.open(null, cx)).child(svg("mods/workspace-chrome/plus.svg").size(14)))
         .when(Boolean(this.note.name), el => el.child(this.renderActions(t))))
       .when(Boolean(this.problem), el => el.child(div().flex_none().px(14).py(8).text_size(12).text_color(t.blocked).child(this.problem)))
@@ -311,7 +334,7 @@ export default class ScratchPad extends View {
     // Opens on press, because pressing outside the list closes it first.
     const trigger = h_flex().id("notes-menu").h(26).px(8).gap(5).flex_none().items_center().rounded(6).text_size(12).cursor_pointer()
       .text_color(open ? t.foreground : t.muted).when(open, el => el.bg(t.selected)).hover(s => s.bg(t.hover))
-      .on_mouse_down("left", (_e, cx) => this.toggleMenu(!open, cx))
+      .on_mouse_down("left", (_e, cx) => { cx.stop_propagation(); this.toggleMenu(!open, cx); })
       .child("Notes").child(svg("mods/files/chevron-down.svg").size(12));
     return Popup.new("notes-popup", trigger).anchor("top_right").when(open, el => el.content(this.renderList(t)));
   }
@@ -321,7 +344,7 @@ export default class ScratchPad extends View {
     const open = Boolean(this.actions);
     const trigger = div().id("note-actions").flex_none().p(5).rounded(6).cursor_pointer().text_color(open ? t.foreground : t.muted)
       .when(open, el => el.bg(t.selected)).hover(s => s.bg(t.hover)).tooltip("Note actions")
-      .on_mouse_down("left", (_e, cx) => show(open ? null : "menu", cx)).child(svg("mods/scratchpad/dots.svg").size(14));
+      .on_mouse_down("left", (_e, cx) => { cx.stop_propagation(); show(open ? null : "menu", cx); }).child(svg("mods/scratchpad/dots.svg").size(14));
     const item = (id, label, act) => div().id(`note-${id}`).px(10).py(5).rounded(6).cursor_pointer().hover(s => s.bg(t.hover)).on_click((_e, cx) => act(cx)).child(label);
     const button = (id, label, act) => div().id(`note-${id}`).px(10).py(4).rounded(6).text_size(12).cursor_pointer().border_1().border_color(t.border).hover(s => s.bg(t.hover)).on_click((_e, cx) => act(cx)).child(label);
     const list = () => v_flex().id("note-actions-list").w(this.actions === "sure" ? 220 : 150).p(4).rounded(8).border_1().border_color(t.border).bg(t.popover).shadow_md()

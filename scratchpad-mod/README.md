@@ -7,6 +7,7 @@ Click **Scratch Pad**, next to Files and Changes, to take notes in the side pane
 - Notes save as you type, as Markdown files in `~/Documents/Scratchpad`.
 - Select text in a terminal and click **Add to scratchpad**, which floats beside it, to put the text in a new note. It works in terminals on your other machines too. Some programs, like Claude Code in full-screen mode, use the mouse themselves. In those, hold Shift while you drag so the button shows up.
 - Click **+** to start a new note, and type in it to edit it. Click a note's name to change it. The date below it is when the note last changed.
+- Double-click the top of the notes to fill the window, and double-click again to put them back.
 - Click **Markdown** to see the note formatted, with Mermaid diagrams drawn. Click it again to edit.
 - Open **Notes** to search by name or by what's in them.
 - Open the **⋮** menu to copy, download or remove a note. Removed notes go to the Trash.
@@ -42,6 +43,8 @@ You need Herdr Desktop on a Mac. Diagrams also need [Node](https://nodejs.org) a
    ```json
    { "id": "scratchpad", "type": "block", "content": { "mod": "scratchpad" } }
    ```
+
+   So the notes can fill the window, take the `"max"` line out of the `panel` column that holds `panel-body`. Herdr's `main` layout has `"max": 900`, which would stop them short.
 
 5. Add the button. If your layout has a `tab-row`, put this at the end of its `children`:
 
