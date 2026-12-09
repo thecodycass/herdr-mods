@@ -26,6 +26,18 @@ in image-viewer-mod/README.md.
 Before you start, check that Node is installed. If it isn't, ask me before installing it.
 ```
 
+## Playwright Live mod
+
+Watch the browsers your agents use with Playwright, as live pictures in the side panel, on this computer and other machines. [See all the details](playwright-live-mod/README.md)
+
+```text
+Install the Playwright Live mod for Herdr. Clone https://github.com/thecodycass/herdr-mods
+to ~/herdr-mods, or pull it if it's already there. Then follow the Install steps
+in playwright-live-mod/README.md.
+
+Before you start, check that Node is installed. If it isn't, ask me before installing it.
+```
+
 ## Scratch Pad mod
 
 Take, edit and remove Markdown notes in the side panel. Your agents can add to them, and you can add text you select in a terminal with one click. [See all the details](scratchpad-mod/README.md)
