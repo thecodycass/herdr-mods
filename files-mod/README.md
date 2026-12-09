@@ -7,6 +7,7 @@ Herdr's Files panel, made for reading and editing. Click **Edit** on any text fi
 - Works for files on your Mac and on machines connected to Herdr.
 - The panel follows your terminal's folder. Click `~` or any folder above it in the header to go there, and **Follow terminal** to go back.
 - Cmd-click a file an agent mentions in its terminal to open it here. Code files open at the line, as in `main.js:42`.
+- Double-click the panel's header to fill the window, and double-click again to put it back. To let it fill the whole width, take the `"max"` line out of your layout's `panel` column.
 - Keeps unsaved text when you go back, switch space or quit Herdr.
 - If the file changed on disk while you were editing, it asks which version to keep.
 - Draws flowchart, sequence, class, state, ER and XY diagrams. Other types show their source.

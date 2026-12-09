@@ -18,6 +18,7 @@ Herdr's Files panel, with an Edit switch for every text file, Markdown files sho
 - Files open in Markdown or View, or in Edit when they have unsaved text. Switching keeps the place in the file.
 - A folder picked in the header is kept until the terminal's folder changes or the person picks another terminal; then the panel follows the terminal again.
 - Save or Cmd-S writes the file. Nothing saves by itself.
+- Double-clicking the header (not the back arrow, a folder in the path or a button) maximizes the panel: `panel.js` hides whatever is beside the `panel` column in its row and resizes the panel to `weight: 1`. Double-clicking again shows those again at the panel's earlier size, kept in `shared("panel.maximized")`. The Scratch Pad mod has the same `panel.js` and shares that state, so either one puts it back. If the panel closes while it's maximized, what it covered comes back within a second. The layout file is never rewritten; a `max` on the panel caps how wide it gets.
 - An open file follows changes on disk: at once on this computer, within 3 seconds on another machine while the window is active.
 - If the file changed on disk while being edited, saving is refused and a bar offers `Keep mine` or `Use the file's`.
 - Unsaved text survives going back, switching space and quitting. A `cd` in the terminal doesn't close a file with unsaved text.

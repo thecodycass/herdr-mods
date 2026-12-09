@@ -74,3 +74,14 @@ test("a closed panel isn't maximized, and closing a maximized one shows the term
   assert.equal(w.main.hidden, false);
   assert.deepEqual(w.panel.size, { px: 420 });
 });
+
+test("it uses the same state as the Files+ mod's copy, so either one puts it back", async () => {
+  const { MAXIMIZED, toggleMaximized } = await import("../mods/scratchpad/panel.js");
+  assert.equal(MAXIMIZED, "panel.maximized");
+  const w = world(), store = {};
+  toggleMaximized(w.layout, w.run, k => store[k], (k, v) => { store[k] = v; });
+  assert.deepEqual(store[MAXIMIZED], { others: ["main"], size: { px: 420 } });
+  toggleMaximized(w.layout, w.run, k => store[k], (k, v) => { store[k] = v; });
+  assert.equal(w.main.hidden, false);
+  assert.equal(store[MAXIMIZED], null);
+});

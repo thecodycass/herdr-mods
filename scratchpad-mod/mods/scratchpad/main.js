@@ -1,7 +1,7 @@
 import { View, div, svg } from "gpui-kit";
 import { v_flex, h_flex, Editor, EditorState, Input, InputState, Popup } from "gpui-base";
 import { checking, closeOverlay, exec, focused, terminalRows, terminals, home, layout, notify, openOverlay, pickFolder, props, readTextFile, run, settings, setShared, shared, theme, watchFolder, writeTextFile } from "herdr";
-import { isOpen, isMaximized, maximize, restore, toggle } from "./panel.js";
+import { isOpen, isMaximized, restore, toggle, toggleMaximized, MAXIMIZED } from "./panel.js";
 import { Note, difference, formatDate, freeName, search } from "./notes.js";
 import { Preview } from "./preview.js";
 import { selectedText, selectionKey, tidy, titleFor, wanted } from "./selection.js";
@@ -24,7 +24,6 @@ const files = {
   move: (from, to) => command("mv", path(from), path(to)),
 };
 
-const MAXIMIZED = "scratchpad.maximized";   // what maximizing hid, and the panel's size before
 const findPanel = node => node?.id === "panel" ? node : (node?.children ?? []).map(findPanel).find(Boolean);
 
 export default class ScratchPad extends View {
@@ -298,12 +297,7 @@ export default class ScratchPad extends View {
   }
 
   // Double-clicking the header makes the notes fill the space beside them, and again puts it back.
-  toggleMaximized() {
-    const l = layout();
-    if (isMaximized(l)) { restore(l, run, shared(MAXIMIZED)); setShared(MAXIMIZED, null); return; }
-    const saved = maximize(l, run);
-    if (saved) setShared(MAXIMIZED, saved);
-  }
+  toggleMaximized() { toggleMaximized(layout(), run, shared, setShared); }
 
   renderNotes(t, cx) {
     const { font_family, font_size } = settings();

@@ -1,7 +1,12 @@
 // Herdr's Files mod (Apache-2.0), changed to open files through document.js.
 import { View, div, svg } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
-import { spaces, panes, focused, exec, watchFolder, theme, window, shared } from "herdr";
+import { spaces, panes, focused, exec, watchFolder, theme, window, shared, setShared, layout, run } from "herdr";
+import { isMaximized, toggleMaximized, restore, MAXIMIZED } from "./panel.js";
+
+// Controls in the header keep their double-clicks to themselves.
+const findPanel = node => node?.id === "panel" ? node : (node?.children ?? []).map(findPanel).find(Boolean);
+const own = el => el.on_mouse_down("left", (_e, cx) => cx.stop_propagation());
 import { OpenFile } from "./document.js";
 import { Drafts } from "./save.js";
 import { crumbs } from "./crumbs.js";
@@ -91,6 +96,11 @@ export default class Files extends View {
     this.entries = new Map(); this.folders = new Set(); this.pending = new Set(); this.marks = {}; this.homes = new Map();
     this.refresh(cx);
     cx.timer.every(500, cx => this.refreshIfDue(cx));
+    // If the panel closes while it's maximized, put back what it covered.
+    cx.timer.every(1000, () => {
+      const l = layout(), saved = shared(MAXIMIZED), panel = l && findPanel(l);
+      if (saved && panel?.hidden) { restore(l, run, saved); setShared(MAXIMIZED, null); }
+    });
   }
 
   async close() {
@@ -313,7 +323,7 @@ export default class Files extends View {
     list.forEach((crumb, i) => {
       const last = i === list.length - 1;
       if (i > 0 && list[i - 1].label !== "/") out.push(div().flex_none().text_color(t.dim).child("/"));
-      out.push(div().id(`files-crumb-${i}`).flex_none().px(3).rounded(4).max_w(150).truncate()
+      out.push(own(div().id(`files-crumb-${i}`)).flex_none().px(3).rounded(4).max_w(150).truncate()
         .text_color(last ? t.foreground : t.muted)
         .when(!last && crumb.path !== null, el => el.cursor_pointer().hover(s => s.bg(t.hover).text_color(t.foreground))
           .on_click((_e, cx) => this.go(crumb.path, cx)))
@@ -329,11 +339,14 @@ export default class Files extends View {
     const t = theme(), doc = this.doc;
     const title = doc ? (doc.markdown ? doc.file.name.split("/").pop() : doc.file.name) : this.root?.split(/[\\/]/).pop() ?? "";
     return v_flex().id("files").size_full().min_h(0).rounded(10).overflow_hidden().bg(t.background).border_1().border_color(t.border).text_color(t.foreground).text_size(13)
-      .child(h_flex().h(42).flex_none().px(14).gap(8).items_center().border_b(1).border_color(t.border)
-        .when(Boolean(doc), el => el.child(div().id("files-back").w(20).cursor_pointer().text_color(t.muted).on_click((_e, cx) => { this.show(null, cx); cx.notify(); }).child("←")))
+      // Double-clicking the header makes the panel fill the space beside it, and again puts it back.
+      .child(h_flex().id("files-header").h(42).flex_none().px(14).gap(8).items_center().border_b(1).border_color(t.border)
+        .tooltip(isMaximized(layout()) ? "Double-click to make it smaller again" : "Double-click to fill the window")
+        .on_mouse_down("left", (e, _cx) => { if (e.click_count === 2) toggleMaximized(layout(), run, shared, setShared); })
+        .when(Boolean(doc), el => el.child(own(div().id("files-back")).w(20).cursor_pointer().text_color(t.muted).on_click((_e, cx) => { this.show(null, cx); cx.notify(); }).child("←")))
         .child(div().font_semibold().child("Files"))
         .child(doc ? div().flex_1().min_w(0).truncate().text_right().text_size(12).text_color(t.dim).child(title) : this.path(t, cx))
-        .children(doc?.tools(t) ?? []))
+        .children((doc?.tools(t) ?? []).map(own)))
       .when(!doc && Boolean(this.browse), el => el.child(h_flex().h(30).flex_none().px(14).gap(8).items_center().border_b(1).border_color(t.border).bg(t.raised).text_size(12)
         .child(div().flex_1().min_w(0).truncate().text_color(t.dim).child("Not following the terminal"))
         .child(div().id("files-follow").flex_none().px(8).py(2).rounded(6).cursor_pointer().text_color(t.accent).hover(s => s.bg(t.hover))
