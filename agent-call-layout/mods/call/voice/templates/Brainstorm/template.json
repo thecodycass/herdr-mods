@@ -1,0 +1,12 @@
+{
+  "name": "Brainstorm",
+  "about": "Grok hosts; the LLMs you pick answer in the chat when Grok gives them a turn. Read-only.",
+  "voice": false,
+  "agenda": ["Goal", "Ideas", "Challenge them", "Pick", "Action items"],
+  "repos": [],
+  "pick_llms": true,
+  "llms": ["claude", "codex"],
+  "replies_per_message": 4,
+  "max_replies": 60,
+  "writes": ["summary.md", "action-items.md"]
+}

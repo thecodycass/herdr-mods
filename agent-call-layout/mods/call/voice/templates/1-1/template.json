@@ -1,0 +1,10 @@
+{
+  "name": "1:1",
+  "about": "You and Grok, about one agent or a topic in the repos you pick.",
+  "voice": true,
+  "agenda": ["Goal", "Options", "Decide", "Action items"],
+  "repos": [],
+  "pick_llms": false,
+  "llms": [],
+  "writes": ["summary.md", "action-items.md"]
+}

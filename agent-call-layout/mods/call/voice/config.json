@@ -1,0 +1,69 @@
+{
+  "provider": "grok",
+  "grok": {
+    "model": "grok-voice-latest",
+    "voice": "eve",
+    "duplex": false,
+    "chat_model": "grok-4.3",
+    "prices": {
+      "source": "https://docs.grok.com/docs/pricing",
+      "checked": "2026-12-07",
+      "voice_per_minute": 0.08,
+      "voice_per_text_input": 0.004,
+      "chat_input_per_million": 1.25,
+      "chat_cached_input_per_million": 0.2,
+      "chat_output_per_million": 2.5
+    }
+  },
+  "meetings": {
+    "folder": "~/Documents/Meetings",
+    "warn_minutes": 18,
+    "max_minutes": 20,
+    "cost_cap": 2,
+    "max_replies": 60,
+    "replies_per_message": 4,
+    "record": true,
+    "write_up": true
+  },
+  "llms": {
+    "claude": {
+      "name": "Claude",
+      "command": "claude",
+      "kind": "claude",
+      "model": "claude-sonnet-5-5",
+      "effort": "medium",
+      "efforts": ["low", "medium", "high", "xhigh", "max"]
+    },
+    "codex": {
+      "name": "Codex",
+      "command": "codex",
+      "kind": "codex",
+      "model": "gpt-6.1-sol",
+      "effort": "medium",
+      "efforts": ["minimal", "low", "medium", "high", "xhigh"],
+      "prices": {
+        "source": "https://developers.openai.com/api/docs/pricing",
+        "checked": "2026-12-07",
+        "input_per_million": 2.0,
+        "cached_input_per_million": 0.1,
+        "output_per_million": 10.0
+      }
+    },
+    "gemini": {
+      "name": "Gemini",
+      "command": "gemini",
+      "kind": "generic",
+      "model": "gemini-3-pro-preview",
+      "effort": null,
+      "args": ["-p", "{prompt}", "-m", "{model}", "--output-format", "json"]
+    },
+    "deepseek": {
+      "name": "DeepSeek",
+      "command": "deepseek",
+      "kind": "generic",
+      "model": "deepseek-chat",
+      "effort": null,
+      "args": ["-p", "{prompt}", "--model", "{model}"]
+    }
+  }
+}

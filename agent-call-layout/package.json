@@ -1,0 +1,8 @@
+{
+  "name": "agent-call-layout",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test"
+  }
+}
