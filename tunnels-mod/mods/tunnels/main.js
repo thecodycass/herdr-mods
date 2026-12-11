@@ -1,6 +1,6 @@
 import { View, div, svg } from "gpui-kit";
 import { v_flex, h_flex, Input, InputState, Popup } from "gpui-base";
-import { checking, exec, terminals, theme, window } from "herdr";
+import { checking, exec, props, terminals, theme, window } from "herdr";
 import { answers, connect, disconnect, list, readCommand } from "./tunnels.js";
 
 const places = (target, forwards) => forwards.map(({ port, host, to }) => {
@@ -75,8 +75,10 @@ export default class Tunnels extends View {
       .on_mouse_down("left", (_e, cx) => { cx.stop_propagation(); this.toggle(!open, cx); })
       .child(svg("mods/tunnels/tunnel.svg").size(14)).child("Tunnels")
       .when(count > 0, el => el.child(div().flex_none().px(5).rounded(5).bg(t.hover).text_size(10.5).font_semibold().child(String(count))));
-    return h_flex().size_full().items_center().bg(t.chrome).border_b(1).border_color(t.border)
-      .child(Popup.new("tunnels-popup", trigger).anchor("top_right").when(open, el => el.content(this.renderList(t))));
+    // In a bottom bar ({ "place": "bottom" }), the list opens upward.
+    const bottom = props()?.place === "bottom";
+    return h_flex().size_full().items_center().bg(t.chrome).border_color(t.border).when(!bottom, el => el.border_b(1))
+      .child(Popup.new("tunnels-popup", trigger).anchor(bottom ? "bottom_left" : "top_right").when(open, el => el.content(this.renderList(t))));
   }
 
   renderList(t) {

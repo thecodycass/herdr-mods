@@ -61,6 +61,8 @@ You need Herdr Desktop on a Mac. Links work for machines added to Herdr over ssh
    }
    ```
 
+   To put the button in a bar at the bottom of the window instead, give it `"props": { "place": "bottom" }` so its list opens upward.
+
 To update the mod, run `git pull`, then the `rsync` line again.
 
 ## Change it
