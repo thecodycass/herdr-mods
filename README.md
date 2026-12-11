@@ -82,3 +82,13 @@ Install the Tunnels mod for Herdr. Clone https://github.com/thecodycass/herdr-mo
 to ~/herdr-mods, or pull it if it's already there. Then follow the Install steps
 in tunnels-mod/README.md.
 ```
+
+## Liquid Glass layout
+
+A dark glass look for Herdr: the sidebar, tabs, terminals and side panel float as see-through panels over an orange and teal swirl. [See all the details](liquid-glass-layout/README.md)
+
+```text
+Install the Liquid Glass layout for Herdr. Clone https://github.com/thecodycass/herdr-mods
+to ~/herdr-mods, or pull it if it's already there. Then follow the Install steps
+in liquid-glass-layout/README.md.
+```
