@@ -1,11 +1,12 @@
 // Playwright Live: live pictures of the Playwright browsers your agents use, in the side panel.
-// The button in the tab row opens it; while it's open, a relay (watch/relay.js) collects a picture
-// of each browser's tab every second from every machine with terminals.
+// The button in the tab row opens it and shows how many agents have a browser open. A relay
+// (watch/relay.js) watches every machine with terminals: while the panel is open it collects a
+// picture of each browser's tab every second; while it's closed it only counts the browsers.
 import { View, div, svg, image } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
 import { appHome, checking, exec, layout, props, readTextFile, run, settings, setShared, shared, terminals, theme } from "herdr";
 import { isOpen, isMaximized, restore, toggle, toggleMaximized, MAXIMIZED } from "./panel.js";
-import { ageText, cards, fit, machinesOf, problems } from "./browsers.js";
+import { agentCount, ageText, cards, fit, machinesOf, problems } from "./browsers.js";
 
 const data = () => `${appHome()}/data/playwright-live`;
 const findPanel = node => node?.id === "panel" ? node : (node?.children ?? []).map(findPanel).find(Boolean);
@@ -16,12 +17,21 @@ export default class PlaywrightLive extends View {
     this.state = null;
     if (checking()) return;
     if (this.part === "button") {
+      this.count = 0;
+      let tick = 0;
       const panels = shared("workspace.panels") ?? ["files", "changes"];
       if (!panels.includes("playwright-live")) setShared("workspace.panels", [...panels, "playwright-live"]);
       // If something else closes the panel while it's maximized, put back what it covered.
-      cx.timer.every(1000, () => {
+      cx.timer.every(1000, cx => {
         const l = layout();
         if (findPanel(l)?.hidden && shared(MAXIMIZED) && !isMaximized(l)) { restore(l, run, shared(MAXIMIZED)); setShared(MAXIMIZED, null); }
+        // The button keeps the relay going, so the count is right while the panel is closed.
+        if (tick++ % 3 === 0) cx.spawn(async () => { await this.want(); await this.ensureRelay(); });
+        if (tick % 2 === 0) cx.spawn(async () => {
+          let count = 0;
+          try { count = agentCount(JSON.parse(await readTextFile(`${data()}/state.json`))); } catch {}
+          if (count !== this.count) { this.count = count; cx.notify(); }
+        });
       });
       return;
     }
@@ -36,9 +46,9 @@ export default class PlaywrightLive extends View {
     });
   }
 
-  // Tells the relay which machines to watch, and that the panel is still open.
+  // Tells the relay which machines to watch, whether to take pictures (the panel is open), and that Herdr is still running.
   async want() {
-    const wanted = JSON.stringify({ at: Date.now(), machines: machinesOf(terminals()) });
+    const wanted = JSON.stringify({ at: Date.now(), machines: machinesOf(terminals()), pictures: isOpen(layout()) });
     await exec("sh", ["-c", 'mkdir -p "$1" && printf "%s" "$2" > "$1/wanted.tmp" && mv "$1/wanted.tmp" "$1/wanted.json"', "sh", data(), wanted]).catch(() => {});
   }
 
@@ -63,7 +73,10 @@ export default class PlaywrightLive extends View {
         .text_size(12).bg(on ? t.selected : t.chrome).text_color(on ? t.foreground : t.muted)
         .hover(s => s.bg(t.hover)).on_mouse_down("left", (_e, cx) => cx.stop_propagation())
         .on_click(() => { const closing = isOpen(layout()); toggle(layout(), run, shared(MAXIMIZED)); if (closing) setShared(MAXIMIZED, null); })
-        .child(svg("mods/playwright-live/monitor.svg").size(14)).child("Playwright Live"));
+        .tooltip(this.count ? `${this.count === 1 ? "1 agent is" : `${this.count} agents are`} using a browser` : "No agent is using a browser")
+        .child(svg("mods/playwright-live/monitor.svg").size(14)).child("Playwright Live")
+        .when(this.count > 0, el => el.child(div().flex_none().min_w(16).h(16).px(4).rounded(8).bg(t.working).text_color(t.background)
+          .text_size(10).font_semibold().flex().items_center().justify_center().child(String(this.count)))));
   }
 
   renderPanel(t, cx) {

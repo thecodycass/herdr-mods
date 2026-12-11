@@ -2,6 +2,8 @@
 // imports of its own) and prints one JSON line per update about the Playwright browsers there:
 //   { type: "browsers", list: [{ pid, terminal, url, title, tabs, error? }] }   every second
 //   { type: "frame", pid, jpeg }                                                  when a picture changed
+// With --count it only lists the browsers and the terminals they run in, every 2 seconds, without
+// connecting to them or taking pictures: that's all the button's count needs while the panel is closed.
 // It only reads: it takes pictures of each browser's tab over the debugging port the browser opened
 // on 127.0.0.1 (Playwright MCP started with --remote-debugging-port=0), and never clicks or types.
 import { execFileSync } from "node:child_process";
@@ -9,7 +11,8 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 
 // Browsers that can be watched, from `ps -ww -eo pid=,ppid=,args=`: Chrome's main process (no --type=)
-// with a debugging port and its own profile folder, where Chrome writes the port it picked.
+// with a debugging port and its own profile folder, where Chrome writes the port it picked. The program
+// itself must be Chrome, so a command that only mentions those flags (like `hc run … chrome …`) isn't one.
 export function watchable(ps) {
   const out = [];
   for (const line of ps.split("\n")) {
@@ -17,6 +20,7 @@ export function watchable(ps) {
     if (!m) continue;
     const args = m[3];
     if (!/--remote-debugging-port=/.test(args) || / --type=/.test(args)) continue;
+    if (!/chrom|headless_shell/i.test(path.basename(args.split(" --")[0]))) continue;
     const dir = args.match(/--user-data-dir=(\S+)/)?.[1];
     if (dir) out.push({ pid: Number(m[1]), dir });
   }
@@ -42,7 +46,7 @@ const envOf = pid => {
 // The tab to show: the first page in Chrome's list, which puts the one used last first.
 export const shownTab = list => list.filter(t => t.type === "page" && !/^(devtools|chrome-extension):/.test(t.url))[0] ?? null;
 
-async function watch() {
+async function watch(pictures) {
   const sockets = new Map(), last = new Map(), terminals = new Map();
   const say = o => { if (!process.stdout.write(JSON.stringify(o) + "\n")) {} };
   process.stdout.on("error", () => process.exit(0));   // the relay went away
@@ -70,6 +74,7 @@ async function watch() {
       seen.add(b.pid);
       if (!terminals.has(b.pid)) terminals.set(b.pid, terminalOf(b.pid, up, envOf));
       const entry = { pid: b.pid, terminal: terminals.get(b.pid) };
+      if (!pictures) { list.push(entry); continue; }
       try {
         const port = readFileSync(path.join(b.dir, "DevToolsActivePort"), "utf8").split("\n")[0].trim();
         const targets = await (await fetch(`http://127.0.0.1:${port}/json/list`, { signal: AbortSignal.timeout(3000) })).json();
@@ -88,8 +93,8 @@ async function watch() {
     for (const pid of [...last.keys()]) if (!seen.has(pid)) { last.delete(pid); terminals.delete(pid); }
     for (const [id, s] of sockets) if (!shown.has(id)) { sockets.delete(id); try { s.ws.close(); } catch {} }
     say({ type: "browsers", list });
-    await new Promise(r => setTimeout(r, Math.max(200, 1000 - (Date.now() - started))));
+    await new Promise(r => setTimeout(r, Math.max(200, (pictures ? 1000 : 2000) - (Date.now() - started))));
   }
 }
 
-if (process.argv.includes("--watch")) watch();
+if (process.argv.includes("--watch")) watch(!process.argv.includes("--count"));

@@ -6,7 +6,8 @@ Click **Playwright Live**, next to Files and Changes, to watch the browsers your
 - Click a picture to show only that one, bigger. Click it again, or **Show all**, to go back.
 - Double-click the panel's header to fill the window, and double-click again to put it back.
 - It only watches. It never clicks, types or changes what the agent is doing.
-- Nothing runs while the panel is closed.
+- A number beside the button shows how many agents are using a browser, so you can see when to look without opening the panel. An agent with several browsers counts once.
+- While the panel is closed it only counts browsers, every 2 seconds, and takes no pictures.
 
 Agents that run their tests through Claude Code's subagents share their session's browser, so you see one picture per session.
 

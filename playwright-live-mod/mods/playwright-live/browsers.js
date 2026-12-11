@@ -33,3 +33,11 @@ export function fit(size, room, tall) {
 
 // "live", "3s ago", "2m ago": how old the picture is.
 export const ageText = s => s == null ? "no picture yet" : s <= 2 ? "live" : s < 60 ? `${s}s ago` : `${Math.round(s / 60)}m ago`;
+
+// How many agents have a browser open: one per terminal, or per browser when its terminal isn't known.
+export function agentCount(state) {
+  const agents = new Set();
+  for (const [machine, m] of Object.entries(state?.machines ?? {}))
+    for (const b of m.browsers ?? []) agents.add(b.terminal ? `${machine}/${b.terminal}` : `${machine}-${b.pid}`);
+  return agents.size;
+}

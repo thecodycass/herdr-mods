@@ -3,7 +3,8 @@
 //   state.json      { at, machines: { <machine>: { ok, error, browsers: [{ pid, terminal, url, title, tabs, frame, error }] } } }
 //   frames/*.jpg    the latest picture of each browser (a new name each time, so the panel redraws it)
 // frameAt is when the browser's picture was last taken (unchanged pictures aren't sent again).
-// The panel writes wanted.json ({ at, machines }) every few seconds; when it stops, the relay ends.
+// The button writes wanted.json ({ at, machines, pictures }) every few seconds; when it stops, the relay ends.
+// pictures is false while the panel is closed: the watchers then only count browsers, for the button.
 //   node relay.js <herdr home>
 import { spawn } from "node:child_process";
 import fs from "node:fs";
@@ -14,8 +15,8 @@ export const LOCAL = "local";
 const WATCHER = fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), "watcher.js"), "utf8");
 
 // The command that runs the watcher on a machine; its source goes in on stdin.
-export function watcherCommand(machine) {
-  const node = ["node", "--input-type=module", "-", "--watch"];
+export function watcherCommand(machine, pictures = true) {
+  const node = ["node", "--input-type=module", "-", "--watch", ...(pictures ? [] : ["--count"])];
   if (machine === LOCAL) return [process.execPath, node.slice(1)];
   // A login shell, so node is on the PATH the way it is when you ssh in.
   return ["ssh", ["-o", "BatchMode=yes", "-o", "ConnectTimeout=10", "-o", "ServerAliveInterval=15", machine, `bash -lc 'exec ${node.join(" ")}'`]];
@@ -36,8 +37,8 @@ export const safe = name => String(name).replace(/[^\w.-]/g, "_");
 
 // Keeps one machine's watcher running and its reports in state.
 export class Machine {
-  constructor(name, dir, changed, { start = spawn, now = Date.now } = {}) {
-    Object.assign(this, { name, dir, changed, start, now });
+  constructor(name, dir, changed, { start = spawn, now = Date.now, pictures = true } = {}) {
+    Object.assign(this, { name, dir, changed, start, now, pictures });
     this.state = { ok: false, error: null, browsers: [] };
     this.frames = new Map(); this.seq = 0; this.stopped = false;
     this.run();
@@ -45,12 +46,13 @@ export class Machine {
 
   run() {
     if (this.stopped) return;
-    const [cmd, args] = watcherCommand(this.name);
+    const [cmd, args] = watcherCommand(this.name, this.pictures);
     const child = this.child = this.start(cmd, args, { stdio: ["pipe", "pipe", "pipe"] });
     let buffer = "", stderr = "";
     child.stdin.on("error", () => {});
     child.stdin.end(WATCHER);
     child.stdout.on("data", d => {
+      if (child !== this.child) return;   // replaced by setPictures
       buffer += d;
       let i;
       while ((i = buffer.indexOf("\n")) >= 0) { const line = buffer.slice(0, i); buffer = buffer.slice(i + 1); this.line(line); }
@@ -58,7 +60,7 @@ export class Machine {
     child.stderr.on("data", d => { stderr = (stderr + d).slice(-2000); });
     child.on("error", e => { stderr = String(e.message); });
     child.on("close", code => {
-      if (this.stopped) return;
+      if (this.stopped || child !== this.child) return;
       const why = stderr.trim().split("\n").pop() || `stopped (${code})`;
       this.state = { ok: false, error: why, browsers: [] };
       this.changed();
@@ -87,6 +89,16 @@ export class Machine {
     this.changed();
   }
 
+  // The panel opened or closed: start the watcher again with or without pictures.
+  setPictures(pictures) {
+    if (pictures === this.pictures || this.stopped) return;
+    this.pictures = pictures;
+    if (!pictures) { for (const f of this.frames.values()) fs.rm(path.join(this.dir, f.file), { force: true }, () => {}); this.frames.clear(); }
+    const old = this.child;
+    this.run();
+    try { old?.kill(); } catch {}
+  }
+
   stop() { this.stopped = true; try { this.child?.kill(); } catch {} }
 }
 
@@ -112,7 +124,9 @@ function main(home) {
       fs.rmSync(path.join(root, "state.json"), { force: true });
       process.exit(0);
     }
-    for (const name of wanted.machines) if (!machines.has(name)) machines.set(name, new Machine(name, frames, () => { dirty = true; }));
+    const pictures = wanted.pictures !== false;
+    for (const name of wanted.machines) if (!machines.has(name)) machines.set(name, new Machine(name, frames, () => { dirty = true; }, { pictures }));
+    for (const m of machines.values()) m.setPictures(pictures);
     for (const [name, m] of machines) if (!wanted.machines.includes(name)) { m.stop(); machines.delete(name); dirty = true; }
   };
   check();

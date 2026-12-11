@@ -6,7 +6,7 @@ import os from "node:os";
 import path from "node:path";
 import { watchable, parents, terminalOf, shownTab } from "../mods/playwright-live/watch/watcher.js";
 import { Machine, watcherCommand, jpegSize } from "../mods/playwright-live/watch/relay.js";
-import { ageText, cards, fit, machinesOf, problems } from "../mods/playwright-live/browsers.js";
+import { agentCount, ageText, cards, fit, machinesOf, problems } from "../mods/playwright-live/browsers.js";
 
 const PS = `
     1     0 /sbin/init
@@ -14,10 +14,12 @@ const PS = `
   600   500 node /home/dev/.npm/_npx/abc/node_modules/.bin/playwright-mcp --browser chromium
   700   600 /home/dev/.cache/ms-playwright/chromium-1254/chrome-linux64/chrome --disable-sync --headless --user-data-dir=/home/dev/.cache/ms-playwright-mcp/mcp-chrome-1 --remote-debugging-pipe --remote-debugging-port=0 about:blank
   701   700 /home/dev/.cache/ms-playwright/chromium-1254/chrome-linux64/chrome --type=renderer --user-data-dir=/home/dev/.cache/ms-playwright-mcp/mcp-chrome-1 --remote-debugging-port=0
-  800   600 /home/dev/.cache/ms-playwright/chromium-1254/chrome-linux64/chrome --headless --user-data-dir=/tmp/other --remote-debugging-pipe about:blank`;
+  800   600 /home/dev/.cache/ms-playwright/chromium-1254/chrome-linux64/chrome --headless --user-data-dir=/tmp/other --remote-debugging-pipe about:blank
+  900   500 hc run --bg -- /home/dev/.cache/ms-playwright/chromium-1254/chrome-linux64/chrome --user-data-dir=/tmp/x --remote-debugging-port=0
+  950   500 /Applications/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing --headless --user-data-dir=/tmp/mac --remote-debugging-port=0`;
 
 test("only a browser's main process with a debugging port can be watched", () => {
-  assert.deepEqual(watchable(PS), [{ pid: 700, dir: "/home/dev/.cache/ms-playwright-mcp/mcp-chrome-1" }]);
+  assert.deepEqual(watchable(PS), [{ pid: 700, dir: "/home/dev/.cache/ms-playwright-mcp/mcp-chrome-1" }, { pid: 950, dir: "/tmp/mac" }]);
 });
 
 test("a browser belongs to the Herdr terminal its nearest parent with HC_TERMINAL_ID runs in", () => {
@@ -84,4 +86,29 @@ test("pictures keep their shape: as wide as the panel, or as tall as allowed", (
   assert.deepEqual(fit({ width: 1280, height: 720 }, 400, 420), { width: 400, height: 225 });
   assert.deepEqual(fit({ width: 1280, height: 720 }, 1600, 450), { width: 800, height: 450 });
   assert.deepEqual(fit(null, 320, 420), { width: 320, height: 180 });
+});
+
+test("the button counts agents, not browsers: two browsers in one terminal are one agent", () => {
+  const state = { machines: { devbox: { ok: true, browsers: [{ pid: 700, terminal: "t3j" }, { pid: 710, terminal: "t3j" }, { pid: 800, terminal: null }] },
+    local: { ok: true, browsers: [{ pid: 900, terminal: "t3j" }] } } };
+  assert.equal(agentCount(state), 3);
+  assert.equal(agentCount(null), 0);
+});
+
+test("while the panel is closed the watcher only counts, and it starts again with pictures when it opens", () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "frames-"));
+  const fake = () => Object.assign(new EventEmitter(), { stdout: new EventEmitter(), stderr: new EventEmitter(), stdin: Object.assign(new EventEmitter(), { end: () => {} }), kill() { this.killed = true; } });
+  const started = [], children = [];
+  const m = new Machine("devbox", dir, () => {}, { pictures: false, start: (cmd, args) => { started.push(args.at(-1)); const c = fake(); children.push(c); return c; } });
+  assert.match(started[0], /--watch --count'$/);
+  m.setPictures(true);
+  assert.match(started[1], /--watch'$/);
+  assert.ok(children[0].killed);
+  children[0].stdout.emit("data", JSON.stringify({ type: "browsers", list: [{ pid: 1 }] }) + "\n");
+  children[0].emit("close", null);
+  assert.equal(m.state.ok, false, "the old watcher's last words and exit are ignored");
+  assert.equal(m.state.error, null);
+  m.setPictures(true);
+  assert.equal(started.length, 2, "no restart when nothing changed");
+  m.stop();
 });
