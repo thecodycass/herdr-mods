@@ -1,0 +1,6 @@
+{
+  "mod:changes-plus": {
+    "ctrl-f": "changes-plus.find",
+    "cmd-f": "changes-plus.find"
+  }
+}

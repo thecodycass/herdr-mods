@@ -1,0 +1,11 @@
+{
+  "name": "changes-plus",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Herdr's Changes panel with find (Ctrl-F) and a header you can double-click to fill the window",
+  "license": "Apache-2.0",
+  "scripts": {
+    "test": "node --test test/*.test.js"
+  }
+}
