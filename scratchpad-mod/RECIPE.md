@@ -28,6 +28,11 @@ Named notes in Herdr's side panel, with their own button next to Files and Chang
 - Clicking it copies the selection into a new note named after its first line, opens the panel on that note without taking the keyboard, and clears the selection. The text loses the indent every line shares, an agent's reply marker such as `⏺`, and the line breaks the agent added to fit the terminal. List items, headings, code and short lines keep their own lines.
 - It doesn't show agents' status.
 
+- **Find** (`find.js`, `find-bar.js`): Ctrl-F, Cmd-F or the magnifying glass in the header opens a bar under the header: a `Find` field (border `accent`, `blocked` when nothing matches), `3 of 12` or `No results`, `↑`, `↓` and `×`. Matching ignores case and takes the text literally. It starts at the first match after the cursor; Enter and Shift-Enter go to the next and previous one, round at either end; Escape closes it. While it's open, the text shows as numbered lines in the terminal font, wrapping at words, spaces made non-breaking so indents keep their width. Every match has `accent` at 28% behind it, the current one at 69%, and its line `hover`; the list scrolls to it with a `ScrollHandle`. At most 2,000 lines draw, around the current match. Closing puts the editor back with the current match selected and focused; clicking a line closes it with the cursor at that line's start. Herdr's editor only shows a selection while it has the keyboard, and the find field keeps the keyboard, so the matches are drawn rather than selected.
+- Keys: the mod's `keys.json` binds `ctrl-f` and `cmd-f` to `scratchpad.find` in a `mod:scratchpad` section, so they work while the panel has the keyboard and Cmd-F still searches terminals. The panel listens with `nextCommand()`: `find` opens the bar, `find:<words>` opens it finding those words, and `find-next` and `find-previous` move. The panel tracks a focus handle and takes the keyboard when it's clicked, and also catches `ctrl-f` and `cmd-f` in `on_key_down`.
+- **Replace**: a second row under the find field, `Replace with`, then `Replace` and `All`. Replace selects the current match in the editor and calls `replace`, then moves to the first match after what was put in, so replacing `a` with `aa` doesn't go round forever. All puts the whole text back with every match swapped, as one edit. Enter and Shift-Enter in that field do the same. Cmd-Z undoes either.
+- A button that gets `find` passes it on through `shared("scratchpad.find")`.
+
 ## Built from
 
 - `main.js`: draws the button when its props are `{ "part": "button" }`, the floating `Add to scratchpad` when they're `{ "part": "add" }`, and the notes when it has none. The tab row's button is always there, so it watches `focused().selection` and opens the floating one as a `window` overlay with `frame: "none"` at the pointer.
@@ -60,6 +65,7 @@ Named notes in Herdr's side panel, with their own button next to Files and Chang
 - `npm test` passes, and `herdr-app check` passes for `scratchpad`.
 - The button opens and closes the panel, and switches to it from Files.
 - A note can be written, named, closed and found again by searching for a word in it.
+- Ctrl-F with the notes clicked opens find; every match is highlighted, Enter steps through them, Replace and All change them, and Cmd-Z undoes that.
 - A line added to the open note's file from a terminal shows up in the panel.
 - A note with a Mermaid flowchart shows it drawn after clicking `Markdown`.
 - Selecting an agent's wrapped reply and clicking `Add to scratchpad` opens a new note with whole sentences on one line each, and you can keep typing in the terminal.

@@ -1,9 +1,10 @@
 import { View, div, svg } from "gpui-kit";
 import { v_flex, h_flex, Editor, EditorState, Input, InputState, Popup } from "gpui-base";
-import { checking, closeOverlay, exec, focused, terminalRows, terminals, home, layout, notify, openOverlay, pickFolder, props, readTextFile, run, settings, setShared, shared, theme, watchFolder, writeTextFile } from "herdr";
+import { nextCommand, checking, closeOverlay, exec, focused, terminalRows, terminals, home, layout, notify, openOverlay, pickFolder, props, readTextFile, run, settings, setShared, shared, theme, watchFolder, writeTextFile } from "herdr";
 import { isOpen, isMaximized, restore, toggle, toggleMaximized, MAXIMIZED } from "./panel.js";
 import { Note, difference, formatDate, freeName, search } from "./notes.js";
 import { Preview } from "./preview.js";
+import { FindBar, isFind } from "./find-bar.js";
 import { selectedText, selectionKey, tidy, titleFor, wanted } from "./selection.js";
 
 const folder = () => `${home()}/Documents/Scratchpad`;
@@ -38,6 +39,8 @@ export default class ScratchPad extends View {
         const l = layout(), panel = l && findPanel(l);
         if (panel?.hidden && shared(MAXIMIZED) && !isMaximized(l)) { restore(l, run, shared(MAXIMIZED)); setShared(MAXIMIZED, null); }
       });
+      // A find key that reaches the button goes on to the notes.
+      if (!checking()) cx.spawn(async () => { for (;;) { const c = await nextCommand(); if (c.startsWith("find")) setShared("scratchpad.find", c + "\0" + Date.now()); } });
       return;
     }
     this.note = new Note(files);
@@ -57,7 +60,19 @@ export default class ScratchPad extends View {
     };
     this.title = InputState.new({ placeholder: "Name this note" });
     this.query = InputState.new({ placeholder: "Search notes" });
+    this.handle = cx.focus_handle();
+    // Finding shows the note's text with the matches highlighted. Replacing goes in as an edit, so
+    // Cmd-Z undoes it. Closing puts the cursor on the match it was at.
+    this.finder = new FindBar({
+      text: () => this.editor.value(),
+      from: () => this.editor.selected_range().start,
+      replace: (start, end, text) => { this.editor.set_selected_range({ start, end }); this.editor.replace(text); },
+      closed: (cx, hit) => { if (!this.viewing) { if (hit) this.editor.set_selected_range(hit); this.editor.focus(); } cx.notify(); },
+    });
     if (checking()) return;
+    this.findSeen = shared("scratchpad.find");
+    // Ctrl-F and Cmd-F come from keys.json as "find" while the notes have the keyboard.
+    cx.spawn(async cx => { for (;;) this.finder.command(await nextCommand(), cx); });
     this.editor.on("change", (_e, cx) => {
       const edit = this.edits = (this.edits ?? 0) + 1;
       cx.timer.after(400, cx => { if (edit === this.edits) this.sync(cx); });
@@ -141,6 +156,16 @@ export default class ScratchPad extends View {
     this.note = typeof text === "string" ? new Note(files, name, text) : new Note(files);
     this.editor.set_value(text ?? "");
     this.showName();
+  }
+
+  find(cx) { this.finder.show(cx); }
+
+  // Clicking a line while finding: edit the note there.
+  editAt(offset, cx) {
+    this.viewing = false;
+    this.finder.close(cx);
+    this.editor.set_selected_range({ start: offset, end: offset });
+    this.editor.focus();
   }
 
   open(name, cx) {
@@ -303,7 +328,11 @@ export default class ScratchPad extends View {
     const { font_family, font_size } = settings();
     const own = el => el.on_mouse_down("left", (_e, cx) => cx.stop_propagation());   // controls keep double-clicks
     const maximized = isMaximized(layout());
+    this.finder.sync(cx);
+    if (shared("scratchpad.find") !== this.findSeen) { this.findSeen = shared("scratchpad.find"); const c = String(this.findSeen).split("\0")[0]; cx.timer.after(0, cx => this.finder.command(c.startsWith("find") ? c : "find", cx)); }
     return v_flex().id("scratchpad").size_full().min_h(0).rounded(10).overflow_hidden().bg(t.background).border_1().border_color(t.border).text_color(t.foreground).text_size(13)
+      .track_focus(this.handle)
+      .on_key_down((e, cx) => { if (isFind(e)) { this.find(cx); cx.stop_propagation(); } })
       .child(h_flex().id("scratchpad-header").h(54).flex_none().px(14).gap(6).items_center().border_b(1).border_color(t.border)
         .tooltip(maximized ? "Double-click to make it smaller again" : "Double-click to fill the window")
         .on_mouse_down("left", (e, _cx) => { if (e.click_count === 2) this.toggleMaximized(); })
@@ -313,13 +342,18 @@ export default class ScratchPad extends View {
         .child(own(h_flex().id("note-markdown")).h(26).px(8).flex_none().items_center().rounded(6).text_size(12).cursor_pointer()
           .text_color(this.viewing ? t.foreground : t.muted).when(Boolean(this.viewing), el => el.bg(t.selected)).hover(s => s.bg(t.hover))
           .tooltip(this.viewing ? "Edit this note" : "View as Markdown")
-          .on_click((_e, cx) => { this.viewing = !this.viewing; cx.notify(); }).child("Markdown"))
+          .on_click((_e, cx) => { this.finder.close(cx); this.viewing = !this.viewing; cx.notify(); }).child("Markdown"))
+        .child(own(div().id("note-find")).flex_none().p(5).rounded(6).text_color(this.finder.open ? t.foreground : t.muted).cursor_pointer()
+          .when(this.finder.open, el => el.bg(t.selected)).hover(s => s.bg(t.hover)).tooltip("Find in this note (Ctrl-F)")
+          .on_click((_e, cx) => this.finder.open ? this.finder.close(cx) : this.find(cx)).child(svg("mods/scratchpad/search.svg").size(14)))
         .child(this.renderMenu(t))
         .child(own(div().id("note-new")).flex_none().p(5).rounded(6).text_color(t.muted).cursor_pointer().hover(s => s.bg(t.hover)).tooltip("New note")
           .on_click((_e, cx) => this.open(null, cx)).child(svg("mods/workspace-chrome/plus.svg").size(14)))
         .when(Boolean(this.note.name), el => el.child(this.renderActions(t))))
+      .when(this.finder.open, el => el.child(this.finder.render(t, "note-find-bar")))
       .when(Boolean(this.problem), el => el.child(div().flex_none().px(14).py(8).text_size(12).text_color(t.blocked).child(this.problem)))
-      .child(this.viewing ? this.preview.render(this.editor.value(), cx, t) : v_flex().flex_1().min_h(0).px(7).py(8)
+      .child(this.finder.open ? v_flex().flex_1().min_h(0).px(3).py(4).child(this.finder.renderText(t, "note-found-text", { font_family, font_size }, (offset, cx) => this.editAt(offset, cx)))
+        : this.viewing ? this.preview.render(this.editor.value(), cx, t) : v_flex().flex_1().min_h(0).px(7).py(8)
         .child(Editor.new(this.editor).font_family(font_family).text_size(font_size).flex_1().min_h(0)));
   }
 

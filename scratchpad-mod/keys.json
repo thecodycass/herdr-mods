@@ -1,0 +1,6 @@
+{
+  "mod:scratchpad": {
+    "ctrl-f": "scratchpad.find",
+    "cmd-f": "scratchpad.find"
+  }
+}

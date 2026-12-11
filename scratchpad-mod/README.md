@@ -9,6 +9,8 @@ Click **Scratch Pad**, next to Files and Changes, to take notes in the side pane
 - Click **+** to start a new note, and type in it to edit it. Click a note's name to change it. The date below it is when the note last changed.
 - Double-click the top of the notes to fill the window, and double-click again to put them back.
 - Click **Markdown** to see the note formatted, with Mermaid diagrams drawn. Click it again to edit.
+- Press Ctrl-F or Cmd-F, or click the magnifying glass, to find words in the open note. Every match is highlighted. Press Enter for the next match and Shift-Enter for the one before, and Escape to close it, with the cursor left on the match. Click a line to start editing there.
+- Type in **Replace with**, then click **Replace** to change the current match and go to the next one, or **All** to change every match. Cmd-Z undoes it.
 - Open **Notes** to search by name or by what's in them.
 - Open the **⋮** menu to copy, download or remove a note. Removed notes go to the Trash.
 - Press Cmd-Z to undo and Cmd-Shift-Z to redo, including what an agent changed.
@@ -71,6 +73,8 @@ You need Herdr Desktop on a Mac. Diagrams also need [Node](https://nodejs.org) a
    rsync -a scratchpad-mod/skills/scratchpad/ ~/.claude/skills/scratchpad/
    rsync -a scratchpad-mod/skills/scratchpad/ ~/.agents/skills/scratchpad/
    ```
+
+7. So Ctrl-F and Cmd-F find in the note, add this mod's keys to `~/.config/herdr-app/keys.json`. Add the `"mod:scratchpad"` section from this folder's [`keys.json`](keys.json) next to the others. Leave the rest of the file as it is: Cmd-F still searches terminals.
 
 To update the mod, run `git pull`, then the `rsync` lines again.
 
