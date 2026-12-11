@@ -123,6 +123,17 @@ export class OpenFile {
     state.set_selected_range({ start: Math.min(start, text.length), end: Math.min(end, text.length) });
   }
 
+  // Finding shows Markdown as text, where the matches can be selected; closing the bar formats it again.
+  // Only from an event handler or a task.
+  startFind() {
+    if (this.error || this.text === undefined) return false;
+    if (this.mode !== "edit") this.view();
+    this.finding = true;
+    return true;
+  }
+
+  findState() { return this.mode === "edit" && this.editor ? this.editor : this.viewer; }
+
   goTo(line) {
     const start = this.shown().split("\n").slice(0, line - 1).join("\n").length + (line > 1 ? 1 : 0);
     (this.mode === "edit" ? this.editor : this.viewer)?.set_selected_range({ start, end: start });
@@ -280,7 +291,7 @@ export class OpenFile {
       })
       .when(Boolean(this.conflict || this.problem), el => el.child(this.notice(t)))
       .child(this.mode === "edit" && this.editor ? editor(this.editor)
-        : !this.markdown ? (this.viewer ? editor(this.viewer) : div().p(12).text_color(t.dim).child("Loading file…"))
+        : !this.markdown || (this.finding && this.viewer) ? (this.viewer ? editor(this.viewer) : div().p(12).text_color(t.dim).child("Loading file…"))
         : this.preview(t));
   }
 

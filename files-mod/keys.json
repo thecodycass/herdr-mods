@@ -1,0 +1,6 @@
+{
+  "mod:md-files": {
+    "ctrl-f": "md-files.find",
+    "cmd-f": "md-files.find"
+  }
+}
