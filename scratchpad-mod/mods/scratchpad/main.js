@@ -1,11 +1,13 @@
 import { View, div, svg } from "gpui-kit";
-import { v_flex, h_flex, Editor, EditorState, Input, InputState, Popup } from "gpui-base";
+import { v_flex, h_flex, Editor, EditorState, Input, InputState, Popup, ScrollHandle } from "gpui-base";
 import { nextCommand, checking, closeOverlay, exec, focused, terminalRows, terminals, home, layout, notify, openOverlay, pickFolder, props, readTextFile, run, settings, setShared, shared, theme, watchFolder, writeTextFile } from "herdr";
 import { isOpen, isMaximized, restore, toggle, toggleMaximized, MAXIMIZED } from "./panel.js";
 import { Note, difference, formatDate, freeName, search } from "./notes.js";
 import { Preview } from "./preview.js";
 import { FindBar, isFind } from "./find-bar.js";
 import { selectedText, selectionKey, tidy, titleFor, wanted } from "./selection.js";
+
+const NOTES_SHOWN = 8;   // more notes than this and the list scrolls
 
 const folder = () => `${home()}/Documents/Scratchpad`;
 const path = name => `${folder()}/${name}.md`;
@@ -60,6 +62,7 @@ export default class ScratchPad extends View {
     };
     this.title = InputState.new({ placeholder: "Name this note" });
     this.query = InputState.new({ placeholder: "Search notes" });
+    this.listScroll = ScrollHandle.new();
     this.handle = cx.focus_handle();
     // Finding shows the note's text with the matches highlighted. Replacing goes in as an edit, so
     // Cmd-Z undoes it. Closing puts the cursor on the match it was at.
@@ -397,9 +400,10 @@ export default class ScratchPad extends View {
     return v_flex().id("notes-list").w(260).rounded(8).border_1().border_color(t.border).bg(t.popover).shadow_md()
       .on_mouse_down_out((_e, cx) => this.toggleMenu(false, cx))
       .on_key_down((e, cx) => { if (e.keystroke === "escape") this.toggleMenu(false, cx); })
-      .on_scroll_wheel((_e, cx) => cx.stop_propagation())
       .child(div().px(12).py(8).border_b(1).border_color(t.border).child(Input.new(this.query).h(28).text_color(t.foreground)))
-      .child(v_flex().id("notes-found").max_h(300).p(4).overflow_y_scrollbar()
+      .child(v_flex().id("notes-found").p(4).overflow_y_scrollbar().mode("always").track_scroll(this.listScroll)
+        // A fixed height once the list is long, so it scrolls instead of running past the panel.
+        .when(found.length > NOTES_SHOWN, el => el.h(300))
         .children(found.map(({ name }) => div().id(`note-${name}`).px(10).py(5).flex_none().rounded(6).truncate().cursor_pointer()
           .when(name === this.note.name, el => el.bg(t.selected)).hover(s => s.bg(t.hover))
           .on_click((_e, cx) => this.open(name, cx)).child(name)))
