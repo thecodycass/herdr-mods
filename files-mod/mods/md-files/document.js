@@ -35,6 +35,7 @@ export class OpenFile {
     this.keep();
     this.closed = true;
     this.timer.cancel();
+    this.copyTimer?.cancel();
     this.pending?.cancel();
     this.editor?.release();
     this.viewer?.release();
@@ -252,14 +253,28 @@ export class OpenFile {
     });
   }
 
+  // The whole file's text, as it is now, including edits that aren't saved yet.
+  copyText() { return this.mode === "edit" && this.editor ? this.editor.value() : this.text; }
+
+  copy(cx) {
+    cx.write_to_clipboard(this.copyText());
+    this.copied = true;
+    cx.notify();
+    this.copyTimer?.cancel();
+    this.copyTimer = cx.timer.after(1500, cx => { this.copied = false; if (!this.closed) cx.notify(); });
+  }
+
   tools(t) {
-    if (!this.editable) return [];
+    const out = [];
+    if (!this.error && typeof this.text === "string") out.push(div().id("md-copy").flex_none().px(8).py(4).rounded(6).text_size(11).cursor_pointer()
+      .border_1().border_color(t.border).text_color(this.copied ? t.foreground : t.muted).hover(s => s.bg(t.hover))
+      .tooltip("Copy the whole file").on_click((_e, cx) => this.copy(cx)).child(this.copied ? "Copied" : "Copy"));
+    if (!this.editable) return out;
     const segment = (mode, label) => div().id(`md-${mode}`).px(8).py(3).rounded(5).text_size(11).cursor_pointer()
       .text_color(this.mode === mode ? t.foreground : t.muted)
       .when(this.mode === mode, el => el.bg(t.selected))
       .when(this.mode !== mode, el => el.hover(s => s.bg(t.hover)))
       .on_click((_e, cx) => this.show(mode, cx)).child(label);
-    const out = [];
     if (this.dirty) out.push(div().id("md-save").flex_none().px(8).py(4).rounded(6).text_size(11).cursor_pointer().bg(t.solid).text_color(t.solid_foreground)
       .on_click((_e, cx) => this.save(cx)).child(this.saving ? "Saving…" : "Save"));
     out.push(h_flex().flex_none().p(2).gap(2).rounded(7).border_1().border_color(t.border).child(segment("view", this.markdown ? "Markdown" : "View")).child(segment("edit", "Edit")));
